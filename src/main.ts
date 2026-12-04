@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config';
 import { GameOverScene } from './scenes/GameOverScene';
 import { GameScene } from './scenes/GameScene';
+import { PauseScene } from './scenes/PauseScene';
 import { StartScene } from './scenes/StartScene';
 import { RENDER_SCALE } from './utils/display';
 
@@ -33,7 +34,7 @@ const game = new Phaser.Game({
     },
   },
   // The first scene in the list opens first.
-  scene: [StartScene, GameScene, GameOverScene],
+  scene: [StartScene, GameScene, GameOverScene, PauseScene],
 });
 
 // While developing (not in the final app), expose the game so we can

@@ -31,6 +31,7 @@ export class GameScene extends Phaser.Scene {
   private dustUp!: Emitter; // dust kicked up off a floor
   private dustDown!: Emitter; // dust kicked down off a ceiling
   private crashBurst!: Emitter;
+  private pauseHit!: Phaser.GameObjects.Zone; // the pause button's tap area
   private speed = SPEED.start;
   private seed = 0; // the number this run's level is built from
   private score = 0;
@@ -77,10 +78,26 @@ export class GameScene extends Phaser.Scene {
 
     this.createEffects();
 
-    // Controls: tap anywhere (phone) or Space (laptop).
-    this.input.on('pointerdown', () => this.handleTap());
+    // Controls: tap anywhere (phone) or Space (laptop). A tap on the pause
+    // button pauses instead of flipping.
+    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (!over.includes(this.pauseHit)) this.handleTap();
+    });
     this.input.keyboard?.on('keydown-SPACE', () => this.handleTap());
     this.input.keyboard?.on('keydown-M', () => sfx.toggleMute()); // mute shortcut on a laptop
+    this.input.keyboard?.on('keydown-P', () => this.pause());
+    this.input.keyboard?.on('keydown-ESC', () => this.pause());
+
+    // AUTO-PAUSE: if you switch apps, lock the phone, change tabs or click
+    // into another window, pause, so you never come back to a crash.
+    // ("hidden" and "blur" are Phaser's names for those browser events.)
+    this.game.events.on(Phaser.Core.Events.HIDDEN, this.pause, this);
+    this.game.events.on(Phaser.Core.Events.BLUR, this.pause, this);
+    // Stop listening when this run ends, or every restart would add more listeners.
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.HIDDEN, this.pause, this);
+      this.game.events.off(Phaser.Core.Events.BLUR, this.pause, this);
+    });
 
     // Score (top left) and best score (top right). setScrollFactor(0)
     // pins them to the screen so they don't scroll away with the world.
@@ -89,10 +106,31 @@ export class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(10);
     this.bestText = this.add
-      .text(GAME_WIDTH - 24, 22, `BEST ${this.bestScore}`, textStyle(18, COLORS.textDim, true))
+      .text(GAME_WIDTH - 72, 22, `BEST ${this.bestScore}`, textStyle(18, COLORS.textDim, true))
       .setOrigin(1, 0)
       .setScrollFactor(0)
       .setDepth(10);
+
+    this.makePauseButton(GAME_WIDTH - 34, 33);
+  }
+
+  // Two bars in the top-right corner. The tap area is a bit bigger than
+  // the icon, so it's easy to hit, but small enough not to steal flips.
+  private makePauseButton(x: number, y: number): void {
+    const icon = this.add.graphics({ x, y }).setScrollFactor(0).setDepth(10);
+    icon.fillStyle(0xe8ecff, 0.85);
+    icon.fillRoundedRect(-9, -11, 6, 22, 2);
+    icon.fillRoundedRect(3, -11, 6, 22, 2);
+    this.pauseHit = this.add.zone(x, y, 60, 54).setScrollFactor(0).setInteractive({ useHandCursor: true });
+    this.pauseHit.on('pointerdown', () => this.pause());
+  }
+
+  // Freeze this scene exactly as it is and show the pause screen on top.
+  private pause(): void {
+    // Not while crashed, and not twice (a paused scene isn't "active").
+    if (this.isDead || !this.scene.isActive()) return;
+    this.scene.pause();
+    this.scene.launch('Pause');
   }
 
   // PARTICLES: lots of tiny short-lived images that fly out and fade.

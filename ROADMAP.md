@@ -33,8 +33,7 @@ new people are trying the game.
 | ✅ | **Nice link preview** (+ icon for the browser tab and home screen) | S | When you text the link, show a picture and "Flipwire: tap to flip gravity" instead of a bare URL. More friends tap it. |
 | ⏸️ | **First-run tutorial** | S | On hold: the game explains itself for now. Already built and saved on the `idea/tutorial` branch (tips for flip, walls, middle platforms, spikes), ready if new players get stuck. |
 | ✅ | **Share your score** | S | A "Share" button on game over: *"I scored 1,234 in Flipwire. Beat me!"* plus the link. Uses the phone's own share menu. |
-| ⬜ | **Pause** | S | A pause button, and auto-pause when you switch apps or get a text. Today a notification can cost you a run. |
-| ⬜ | **"What got you" on game over** | S | Show *Spiked*, *Pushed off* or *Fell*, so a death feels like a lesson, not random. |
+| ✅ | **Pause** | S | A pause button, and auto-pause when you switch apps or get a text. Today a notification can cost you a run. |
 | ⬜ | **Add to Home Screen + works offline** | M | An icon on the phone's home screen, opens full screen and plays without internet (a "PWA"). Almost an app, without the app store. |
 | ✅ | **Update the deploy tools** | S | Clears the Node.js 20 warning in GitHub Actions. Housekeeping. |
 
