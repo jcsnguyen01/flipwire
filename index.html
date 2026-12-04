@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Stop phones from zooming/scrolling the page when you tap fast -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0e1024" />
+    <title>Flipwire</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0e1024; /* same as the game background, so letterbox bars blend in */
+        overflow: hidden;
+        touch-action: none; /* no pinch-zoom or pull-to-refresh while playing */
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #game {
+        width: 100%;
+        height: 100%;
+      }
+      /* "Turn your phone" message. Hidden normally; shown only on touch
+         screens held upright (portrait), since the game is made for landscape. */
+      #rotate {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: #0e1024;
+        color: #e8ecff;
+        font: 600 18px system-ui, -apple-system, sans-serif;
+        letter-spacing: 1px;
+      }
+      #rotate .icon {
+        font-size: 44px;
+        color: #ffd166;
+      }
+      #rotate .sub {
+        font-weight: 400;
+        font-size: 14px;
+        color: #7d84b2;
+      }
+      @media (orientation: portrait) and (pointer: coarse) {
+        #rotate {
+          display: flex;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="rotate">
+      <div class="icon">⟳</div>
+      <div>Turn your phone sideways</div>
+      <div class="sub">Flipwire plays in landscape</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

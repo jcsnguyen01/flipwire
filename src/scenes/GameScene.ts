@@ -1,0 +1,221 @@
+import Phaser from 'phaser';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER, SCORE, SOUND, SPEED } from '../config';
+import { Player } from '../objects/Player';
+import { PlatformSpawner } from '../objects/Platforms';
+import { IMAGE_SCALE, setupCamera, textStyle } from '../utils/display';
+import { sfx } from '../utils/sfx';
+import { loadHighScore, saveHighScore } from '../utils/storage';
+import { makeTextures } from '../utils/textures';
+import type { GameOverData } from './GameOverScene';
+
+type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
+
+// A "scene" is one screen of the game. This one is the gameplay.
+//
+// HOW THE SCROLLING WORKS
+// The runner really does move right through a long world, and the camera
+// slides right at a steady speed to follow. Platforms never move; they
+// just sit there in the world. (Still objects are the most reliable kind
+// for the physics engine.)
+export class GameScene extends Phaser.Scene {
+  private player!: Player;
+  private platforms!: Phaser.Physics.Arcade.StaticGroup;
+  private spawner!: PlatformSpawner;
+  private background!: Phaser.GameObjects.TileSprite;
+  private scoreText!: Phaser.GameObjects.Text;
+  private bestText!: Phaser.GameObjects.Text;
+  private trail!: Emitter;
+  private dustUp!: Emitter; // dust kicked up off a floor
+  private dustDown!: Emitter; // dust kicked down off a ceiling
+  private crashBurst!: Emitter;
+  private speed = SPEED.start;
+  private elapsed = 0; // seconds since this run started
+  private score = 0;
+  private bestScore = 0;
+  private passedBest = false; // already celebrated beating the best this run?
+  private isDead = false;
+
+  constructor() {
+    super('Game');
+  }
+
+  create(): void {
+    makeTextures(this);
+    setupCamera(this).setScroll(0, 0);
+
+    // Reset everything (this runs again on every restart).
+    this.speed = SPEED.start;
+    this.elapsed = 0;
+    this.score = 0;
+    this.bestScore = loadHighScore();
+    this.passedBest = false;
+    this.isDead = false;
+    this.physics.resume();
+
+    // Dotted background. setScrollFactor(0) pins it to the screen; we slide
+    // its pattern ourselves in update() at a slower rate (a "parallax"
+    // effect that makes it look far away).
+    this.background = this.add
+      .tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'bgdot')
+      .setTileScale(IMAGE_SCALE)
+      .setOrigin(0)
+      .setScrollFactor(0);
+
+    // "Static" bodies never move; perfect for platforms.
+    this.platforms = this.physics.add.staticGroup();
+    this.spawner = new PlatformSpawner(this, this.platforms);
+    this.spawner.fillUpTo(GAME_WIDTH, this.speed);
+
+    // Start the runner standing on the first floor.
+    this.player = new Player(this, PLAYER.x, this.spawner.startSurfaceY - PLAYER.size / 2);
+    this.physics.add.collider(this.player, this.platforms);
+
+    this.createEffects();
+
+    // Controls: tap anywhere (phone) or Space (laptop).
+    this.input.on('pointerdown', () => this.handleTap());
+    this.input.keyboard?.on('keydown-SPACE', () => this.handleTap());
+    this.input.keyboard?.on('keydown-M', () => sfx.toggleMute()); // mute shortcut on a laptop
+
+    // Score (top left) and best score (top right). setScrollFactor(0)
+    // pins them to the screen so they don't scroll away with the world.
+    this.scoreText = this.add
+      .text(24, 16, '0', textStyle(28, COLORS.text, true))
+      .setScrollFactor(0)
+      .setDepth(10);
+    this.bestText = this.add
+      .text(GAME_WIDTH - 24, 22, `BEST ${this.bestScore}`, textStyle(18, COLORS.textDim, true))
+      .setOrigin(1, 0)
+      .setScrollFactor(0)
+      .setDepth(10);
+  }
+
+  // PARTICLES: lots of tiny short-lived images that fly out and fade.
+  // An "emitter" is the thing that spits them out. We make them once here
+  // and trigger them when something happens.
+  private createEffects(): void {
+    // Trail: a faint stream of yellow squares left behind the runner.
+    // They stay where they were dropped while the runner moves on, so
+    // they stretch out behind it like a comet tail.
+    this.trail = this.add.particles(0, 0, 'spark', {
+      lifespan: 260,
+      frequency: 24, // one every 24 milliseconds
+      scale: { start: IMAGE_SCALE * 1.8, end: 0 },
+      alpha: { start: 0.55, end: 0 },
+      tint: COLORS.player,
+    });
+    this.trail.startFollow(this.player).setDepth(-1); // depth -1 = drawn behind the runner
+
+    // Landing dust: a small cyan puff. Phaser angles: 270 = straight up, 90 = straight down.
+    const dust = {
+      emitting: false, // only when we call explode()
+      lifespan: 320,
+      speed: { min: 40, max: 160 },
+      scale: { start: IMAGE_SCALE * 0.8, end: 0 },
+      alpha: { start: 0.9, end: 0 },
+      tint: COLORS.platformEdge,
+    };
+    this.dustUp = this.add.particles(0, 0, 'spark', { ...dust, angle: { min: 200, max: 340 } });
+    this.dustDown = this.add.particles(0, 0, 'spark', { ...dust, angle: { min: 20, max: 160 } });
+
+    this.player.on('flip', (goingUp: boolean) => sfx.flip(goingUp));
+
+    this.player.on('land', () => {
+      sfx.land();
+      const dir = this.player.direction; // 1 = on a floor, -1 = on a ceiling
+      const feetY = this.player.y + (dir * PLAYER.size) / 2;
+      (dir === 1 ? this.dustUp : this.dustDown).explode(6, this.player.x, feetY);
+    });
+
+    // Crash: a burst of yellow and pink in every direction.
+    this.crashBurst = this.add.particles(0, 0, 'spark', {
+      emitting: false,
+      lifespan: 600,
+      speed: { min: 80, max: 340 },
+      scale: { start: IMAGE_SCALE * 1.4, end: 0 },
+      alpha: { start: 1, end: 0 },
+      tint: [COLORS.player, COLORS.danger],
+    });
+    this.crashBurst.setDepth(5);
+  }
+
+  // Phaser calls this about 60 times a second. `delta` is the time
+  // since the last call in milliseconds; we use it so the speed is the
+  // same on slow and fast phones.
+  update(_time: number, delta: number): void {
+    if (this.isDead) return;
+    const seconds = delta / 1000;
+
+    // Speed up a little every second, until we hit the top speed.
+    this.elapsed += seconds;
+    this.speed = Math.min(SPEED.max, SPEED.start + SPEED.increasePerSec * this.elapsed);
+
+    const cam = this.cameras.main;
+    cam.scrollX += this.speed * seconds;
+
+    // Score = distance travelled. Only redraw the text when the number changes.
+    const newScore = Math.floor(cam.scrollX / SCORE.pixelsPerPoint);
+    if (newScore !== this.score) {
+      // Crossed into a new hundred? Little "ding".
+      if (Math.floor(newScore / SOUND.milestoneEvery) > Math.floor(this.score / SOUND.milestoneEvery)) {
+        sfx.milestone();
+      }
+      // Just beat your best? Celebrate once, right when it happens.
+      if (!this.passedBest && this.bestScore > 0 && newScore > this.bestScore) {
+        this.passedBest = true;
+        sfx.newBest();
+        this.bestText.setText('NEW BEST!').setColor(COLORS.textAccent);
+      }
+      this.score = newScore;
+      this.scoreText.setText(String(this.score));
+    }
+    this.background.tilePositionX = cam.scrollX * 0.3;
+
+    this.player.run(this.speed, cam.scrollX + PLAYER.x);
+    this.player.update();
+
+    this.spawner.fillUpTo(cam.scrollX + GAME_WIDTH, this.speed);
+    this.spawner.removeBehind(cam.scrollX);
+
+    // Game over checks: fell off the top or bottom, or got pushed off the left.
+    const margin = PLAYER.size;
+    const fellOff = this.player.y > GAME_HEIGHT + margin || this.player.y < -margin;
+    const pushedOff = this.player.x < cam.scrollX - margin / 2;
+    if (fellOff || pushedOff) this.die();
+  }
+
+  private handleTap(): void {
+    if (this.isDead) return;
+    this.player.requestFlip();
+  }
+
+  private die(): void {
+    this.isDead = true;
+    this.physics.pause(); // freeze everything
+    this.trail.stop();
+    this.player.setTint(COLORS.danger);
+    this.cameras.main.shake(200, 0.01);
+    this.cameras.main.flash(150, 255, 92, 122);
+    sfx.crash();
+    navigator.vibrate?.(60); // a short buzz (Android phones only; iPhone browsers ignore it)
+
+    // Burst from where you crashed. If you fell off the top or bottom,
+    // burst from the edge of the screen so you can see it.
+    const cam = this.cameras.main;
+    const burstX = Math.max(this.player.x, cam.scrollX + 8);
+    const burstY = Phaser.Math.Clamp(this.player.y, 8, GAME_HEIGHT - 8);
+    this.crashBurst.explode(18, burstX, burstY);
+
+    // New high score? Save it right away (so it's safe even if the app closes).
+    const isNewBest = this.score > this.bestScore;
+    if (isNewBest) {
+      this.bestScore = this.score;
+      saveHighScore(this.score);
+    }
+
+    // After a short beat (so you see the crash), show the game over screen
+    // on top of this one. `launch` runs it alongside this scene.
+    const data: GameOverData = { score: this.score, best: this.bestScore, isNewBest };
+    this.time.delayedCall(450, () => this.scene.launch('GameOver', data));
+  }
+}
