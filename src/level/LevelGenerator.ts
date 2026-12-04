@@ -1,4 +1,4 @@
-import { GEN, LANES, OBSTACLES, PLATFORM, PLAYER, SPEED, SPIKES } from '../config';
+import { GEN, LANES, MIDDLE, OBSTACLES, PLATFORM, PLAYER, SPEED, SPIKES } from '../config';
 import { difficultyAt, lerp, scoreAt, speedAt } from './difficulty';
 import { Random } from './Random';
 
@@ -32,10 +32,22 @@ import { Random } from './Random';
 // the newest stretch is always held back: the one after it might still
 // need to adjust its window. (It's far off-screen, so you never see this.)
 //
+// THREE-ROW SECTIONS. Sometimes a stretch floats in the MIDDLE of the screen.
+// A "bottom" middle stretch is one you run on top of; a "top" one you hang
+// under. Gravity still alternates every flip, so the rows go like
+//   floor -> middle (underneath) -> floor -> middle -> ... -> ceiling -> middle (on top)
+// Never middle -> middle: two middle platforms can't sit above each other.
+// Because the designer must know where the NEXT stretch is (a wall mustn't
+// reach into it), it always plans one stretch ahead (see planNext).
+//
 // All distances come from the speed at that point in the level, so it stays
 // fair as the game speeds up.
 
+// Which side of a platform you run on: 'bottom' = on top of it (gravity
+// down), 'top' = underneath it (gravity up).
 export type Lane = 'bottom' | 'top';
+// Where on screen the platform is.
+export type Row = 'floor' | 'middle' | 'ceiling';
 export type EndHazard = 'none' | 'wall' | 'spikes';
 
 // Where flipping works on a stretch (x positions of the runner's center).
@@ -55,6 +67,7 @@ export interface PlatformData {
   width: number;
   height: number;
   lane: Lane;
+  row: Row;
   kind: 'platform' | 'wall' | 'spikes';
   flipWindow?: FlipWindow; // on the last platform of a stretch
 }
@@ -68,6 +81,9 @@ export class LevelGenerator {
   private rng: Random;
   private lastEnd = 0; // x where the newest stretch ends
   private lastLane: Lane = 'bottom';
+  private nextRow: Row = 'ceiling'; // planned row of the next stretch
+  private nextSurface = 0; // planned starting surface y of the next stretch
+  private sectionLeft = 0; // stretches left in the current three-row section
   private nextOverlap = 0; // how far the next stretch reaches back over the newest one
 
   private released: PlatformData[] = []; // finished, ready to hand to the game
@@ -84,10 +100,11 @@ export class LevelGenerator {
     const end = start + GEN.startLength;
     this.nextOverlap = 0.3 * SPEED.start; // a comfy first window
     this.heldWindow = { from: end - this.nextOverlap, to: end - 14, endsAt: 'none', naiveFrom: end - this.nextOverlap };
-    this.held = [this.slab('bottom', start, GEN.startLength, this.startSurfaceY, this.heldWindow)];
+    this.held = [this.slab('bottom', 'floor', start, GEN.startLength, this.startSurfaceY, this.heldWindow)];
     this.heldStart = start;
     this.heldSurface = this.startSurfaceY;
     this.lastEnd = end;
+    this.planNext('bottom', 'floor', 0);
   }
 
   // Hand out every piece of every stretch that starts before `x`.
@@ -101,6 +118,8 @@ export class LevelGenerator {
   private spawnStretch(): void {
     const rng = this.rng;
     const lane: Lane = this.lastLane === 'bottom' ? 'top' : 'bottom';
+    const row = this.nextRow; // planned last time
+    const startSurface = this.nextSurface;
     const arrive = this.nextOverlap;
     const start = this.lastEnd - arrive;
     const pieces: PlatformData[] = [];
@@ -112,33 +131,42 @@ export class LevelGenerator {
     const hard = difficultyAt(distance);
     const score = scoreAt(distance);
 
+    // Plan the stretch AFTER this one now, so we know how far apart they are.
+    this.planNext(lane, row, distance);
+    // How far the runner actually travels when flipping INTO this stretch,
+    // and OUT of it (surface to surface, minus the runner's own size).
+    const travelIn = Math.abs(startSurface - this.heldSurface) - PLAYER.size;
+    const travelOut = Math.abs(this.nextSurface - startSurface) - PLAYER.size;
+
     // 1. Pick the end hazard first, because it changes where the window must end.
+    //    A wall must stop at least 10px short of the next row, or it would
+    //    hit you after you land there (this matters in three-row sections).
     const wallRoll = rng.next();
     const spikeRoll = rng.next();
+    const wallHeight = Math.min(rng.range(OBSTACLES.wallHeightMin, OBSTACLES.wallHeightMax), travelOut - 10);
     let endsAt: EndHazard = 'none';
-    if (score >= OBSTACLES.wallsFromScore && wallRoll < lerp(OBSTACLES.wallChanceEasy, OBSTACLES.wallChanceHard, hard)) {
+    if (
+      score >= OBSTACLES.wallsFromScore &&
+      wallRoll < lerp(OBSTACLES.wallChanceEasy, OBSTACLES.wallChanceHard, hard) &&
+      wallHeight >= OBSTACLES.wallHeightMin // no room for a proper wall? then no wall
+    ) {
       endsAt = 'wall';
     } else if (score >= SPIKES.fromScore && spikeRoll < lerp(SPIKES.edgeChanceEasy, SPIKES.edgeChanceHard, hard)) {
       endsAt = 'spikes';
     }
-    const wallHeight = rng.range(OBSTACLES.wallHeightMin, OBSTACLES.wallHeightMax);
     const wallWidth = rng.range(OBSTACLES.wallWidthMinSec, OBSTACLES.wallWidthMaxSec);
     const edgeLength = rng.range(SPIKES.edgeLengthMinSec, SPIKES.edgeLengthMaxSec);
     const rise = endsAt === 'wall' ? wallHeight : endsAt === 'spikes' ? SPIKES.drawHeight : 0;
     const clearance = endsAt === 'none' ? 14 : hazardClearance(speed, rise);
 
     // 2. Lay out the four parts. Harder = shorter windows and calm stretches.
-    const air = flightDistance(speed);
+    const air = flightDistance(speed, travelIn); // shorter for small middle-row hops
     const calm = rng.range(GEN.runMinSec, lerp(GEN.runMaxSec, GEN.runMaxSecHard, hard)) * speed;
     const window = rng.range(GEN.overlapMinSec, lerp(GEN.overlapMaxSec, GEN.overlapMaxSecHard, hard)) * speed;
     const overlapOut = window + clearance; // the next stretch must reach back this far
     const end = start + arrive + air + calm + overlapOut;
     const flipWindow: FlipWindow = { from: end - overlapOut, to: end - clearance, endsAt, naiveFrom: end - overlapOut };
 
-    const startSurface =
-      lane === 'bottom'
-        ? rng.range(LANES.bottomSurfaceMin, LANES.bottomSurfaceMax)
-        : rng.range(LANES.topSurfaceMin, LANES.topSurfaceMax);
     let surface = startSurface;
 
     // 3. Maybe a step down in the calm part. It must finish before the window
@@ -150,7 +178,8 @@ export class LevelGenerator {
     // "Down" means away from where you're standing: further down on the
     // floor, further up on the ceiling. Only if it stays within the lane.
     const lowered = lane === 'bottom' ? surface + drop : surface - drop;
-    const fitsInLane = lane === 'bottom' ? lowered <= LANES.bottomSurfaceMax : lowered >= LANES.topSurfaceMin;
+    const [bandMin, bandMax] = rowBand(row);
+    const fitsInLane = lane === 'bottom' ? lowered <= bandMax : lowered >= bandMin;
     const wantStep = rng.next() < stepChance;
     const stepX = rng.range(calmFrom, calmTo);
 
@@ -160,16 +189,16 @@ export class LevelGenerator {
     const slabEnd = end + spikeLength;
 
     if (wantStep && fitsInLane && calmTo - calmFrom > 40) {
-      pieces.push(this.slab(lane, start, stepX - start, surface));
+      pieces.push(this.slab(lane, row, start, stepX - start, surface));
       surface = lowered;
-      pieces.push(this.slab(lane, stepX, slabEnd - stepX, surface, flipWindow));
+      pieces.push(this.slab(lane, row, stepX, slabEnd - stepX, surface, flipWindow));
     } else {
-      pieces.push(this.slab(lane, start, slabEnd - start, surface, flipWindow));
+      pieces.push(this.slab(lane, row, start, slabEnd - start, surface, flipWindow));
     }
 
     // 4. The end hazard itself.
-    if (endsAt === 'wall') pieces.push(this.wall(lane, end, wallWidth * speed, surface, wallHeight));
-    if (endsAt === 'spikes') pieces.push(this.spikes(lane, end, spikeLength, surface));
+    if (endsAt === 'wall') pieces.push(this.wall(lane, row, end, wallWidth * speed, surface, wallHeight));
+    if (endsAt === 'spikes') pieces.push(this.spikes(lane, row, end, spikeLength, surface));
 
     // 5. Maybe landing spikes at the start of THIS stretch. They must reach
     //    past where the earliest possible flip from the previous stretch
@@ -179,8 +208,7 @@ export class LevelGenerator {
     if (score >= SPIKES.fromScore && landingRoll < lerp(SPIKES.landingChanceEasy, SPIKES.landingChanceHard, hard)) {
       const prev = this.heldWindow;
       // Shortest possible flip across the actual gap between the two surfaces.
-      const gap = Math.abs(startSurface - this.heldSurface) - PLAYER.size;
-      const flightMin = speed * 0.98 * Math.sqrt((2 * gap) / PLAYER.gravity);
+      const flightMin = speed * 0.98 * Math.sqrt((2 * travelIn) / PLAYER.gravity);
       // Land at least this far past the last spike, so your corner never clips one.
       const margin = HALF + 10 + 0.03 * speed;
       // How much of the window's early part the spikes take, limited so the
@@ -190,7 +218,7 @@ export class LevelGenerator {
       const reach = Math.min(wanted, allowed);
       if (reach >= 10) {
         const length = flightMin + reach; // the earliest flip would land `reach` into the spikes
-        pieces.push(this.spikes(lane, start, length, startSurface));
+        pieces.push(this.spikes(lane, row, start, length, startSurface));
         prev.from = start + reach + margin; // so the window now starts here
       }
     }
@@ -207,35 +235,68 @@ export class LevelGenerator {
     this.nextOverlap = overlapOut;
   }
 
+  // Decide which row the NEXT stretch uses and where its surface starts.
+  // `lane`/`row` are the stretch before it.
+  private planNext(lane: Lane, row: Row, distance: number): void {
+    const rng = this.rng;
+    const nextLane: Lane = lane === 'bottom' ? 'top' : 'bottom';
+    const sectionRoll = rng.next();
+    const lengthRoll = rng.next();
+    const middleRoll = rng.next();
+
+    // Maybe start a three-row section (more often as it gets harder).
+    const chance = lerp(MIDDLE.sectionChanceEasy, MIDDLE.sectionChanceHard, difficultyAt(distance));
+    if (this.sectionLeft === 0 && scoreAt(distance) >= MIDDLE.fromScore && sectionRoll < chance) {
+      this.sectionLeft = Math.round(lerp(MIDDLE.stretchesMin, MIDDLE.stretchesMax, lengthRoll));
+    }
+
+    // Normally: the floor or the ceiling. In a section: usually the middle,
+    // but never twice in a row (two middle platforms can't stack).
+    let next: Row = nextLane === 'bottom' ? 'floor' : 'ceiling';
+    if (this.sectionLeft > 0) {
+      this.sectionLeft--;
+      if (row !== 'middle' && middleRoll < MIDDLE.takeChance) next = 'middle';
+    }
+    const [min, max] = rowBand(next);
+    this.nextRow = next;
+    this.nextSurface = rng.range(min, max);
+  }
+
   // A normal platform slab. `surfaceY` is the side you run on: the top edge
   // of a floor platform, or the bottom edge of a ceiling platform.
-  private slab(lane: Lane, x: number, width: number, surfaceY: number, flipWindow?: FlipWindow): PlatformData {
+  private slab(lane: Lane, row: Row, x: number, width: number, surfaceY: number, flipWindow?: FlipWindow): PlatformData {
     const height = PLATFORM.thickness;
     const y = lane === 'bottom' ? surfaceY : surfaceY - height;
-    return { x, y, width, height, lane, kind: 'platform', flipWindow };
+    return { x, y, width, height, lane, row, kind: 'platform', flipWindow };
   }
 
   // A wall: a taller block sticking out `rise` pixels past the running
   // surface, joined to the slab so you can't slip under or over it.
-  private wall(lane: Lane, x: number, width: number, surfaceY: number, rise: number): PlatformData {
+  private wall(lane: Lane, row: Row, x: number, width: number, surfaceY: number, rise: number): PlatformData {
     const height = PLATFORM.thickness + rise;
     const y = lane === 'bottom' ? surfaceY - rise : surfaceY - PLATFORM.thickness;
-    return { x, y, width, height, lane, kind: 'wall' };
+    return { x, y, width, height, lane, row, kind: 'wall' };
   }
 
   // The deadly zone of a spike strip, on the running side of a surface.
-  private spikes(lane: Lane, x: number, width: number, surfaceY: number): PlatformData {
+  private spikes(lane: Lane, row: Row, x: number, width: number, surfaceY: number): PlatformData {
     const height = SPIKES.hitHeight;
     const y = lane === 'bottom' ? surfaceY - height : surfaceY;
-    return { x, y, width, height, lane, kind: 'spikes' };
+    return { x, y, width, height, lane, row, kind: 'spikes' };
   }
 }
 
-// How far the runner travels sideways while flipping across the biggest
-// possible gap. Physics: time to fall a distance d is sqrt(2d / gravity).
-function flightDistance(speed: number): number {
-  const biggestGap = LANES.bottomSurfaceMax - LANES.topSurfaceMin - PLAYER.size;
-  const seconds = Math.sqrt((2 * biggestGap) / PLAYER.gravity);
+// The range of surface heights for each row: [highest, lowest].
+function rowBand(row: Row): [number, number] {
+  if (row === 'floor') return [LANES.bottomSurfaceMin, LANES.bottomSurfaceMax];
+  if (row === 'ceiling') return [LANES.topSurfaceMin, LANES.topSurfaceMax];
+  return [MIDDLE.surfaceMin, MIDDLE.surfaceMax];
+}
+
+// How far the runner travels sideways while flipping a vertical distance
+// `travel`. Physics: time to fall a distance d is sqrt(2d / gravity).
+function flightDistance(speed: number, travel: number): number {
+  const seconds = Math.sqrt((2 * travel) / PLAYER.gravity);
   return speed * seconds * GEN.flightSafety;
 }
 

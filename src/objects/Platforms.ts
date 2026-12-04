@@ -43,10 +43,13 @@ export class PlatformSpawner {
 
   private addPlatform(p: PlatformData): void {
     const isWall = p.kind === 'wall';
+    // Walls are violet; middle-row platforms get a mint edge so a three-row
+    // section is easy to spot; everything else is the normal cyan.
+    const edge = isWall ? COLORS.wallEdge : p.row === 'middle' ? COLORS.middleEdge : COLORS.platformEdge;
     // Rectangles are positioned by their center, so shift by half the size.
     const rect = this.scene.add
       .rectangle(p.x + p.width / 2, p.y + p.height / 2, p.width, p.height, isWall ? COLORS.wallFill : COLORS.platformFill)
-      .setStrokeStyle(2, isWall ? COLORS.wallEdge : COLORS.platformEdge);
+      .setStrokeStyle(2, edge);
     // Keep the designer's notes on the rectangle (useful for debugging/testing).
     rect.setData({ kind: p.kind, flipWindow: p.flipWindow });
     if (isWall) rect.setData('decor', this.drawWallDecor(p));

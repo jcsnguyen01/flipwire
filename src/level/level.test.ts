@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OBSTACLES, SCORE, SPEED, SPIKES } from '../config';
+import { MIDDLE, OBSTACLES, SCORE, SPEED, SPIKES } from '../config';
 import { difficultyAt, speedAt } from './difficulty';
 import { LevelGenerator, type PlatformData } from './LevelGenerator';
 import { simulateRun, type FlipTiming } from './simulate';
@@ -100,6 +100,47 @@ describe('spikes', () => {
     for (let seed = 1; seed <= 50; seed++) {
       expect(simulateRun(seed, 'ignoreSpikes', DISTANCE).reason).toBe('spiked');
     }
+  });
+});
+
+describe('three-row sections (the middle row)', () => {
+  // Every flip, as [row you leave, row you land on, how far you travel up/down].
+  const surfaceOf = (p: PlatformData) => (p.lane === 'bottom' ? p.y : p.y + p.height);
+  const hops: { from: string; to: string; travel: number }[] = [];
+  const middles: PlatformData[] = [];
+  for (let seed = 1; seed <= 50; seed++) {
+    const slabs = new LevelGenerator(seed).generateUpTo(DISTANCE).filter((p) => p.kind === 'platform');
+    middles.push(...slabs.filter((p) => p.row === 'middle'));
+    for (let i = 0; i < slabs.length - 1; i++) {
+      // The slab with the flip window is the last one of a stretch; the
+      // next slab is the first one of the stretch you flip to.
+      if (!slabs[i].flipWindow) continue;
+      const a = slabs[i];
+      const b = slabs[i + 1];
+      hops.push({ from: a.row, to: b.row, travel: Math.abs(surfaceOf(a) - surfaceOf(b)) });
+    }
+  }
+
+  it('adds middle-row platforms', () => {
+    expect(middles.length).toBeGreaterThan(300);
+  });
+
+  it('keeps the middle row away until after spikes', () => {
+    const earliest = Math.min(...middles.map((p) => p.x));
+    expect(earliest / SCORE.pixelsPerPoint).toBeGreaterThan(MIDDLE.fromScore);
+  });
+
+  it('never flips from one middle platform to another (they cannot stack)', () => {
+    expect(hops.filter((h) => h.from === 'middle' && h.to === 'middle')).toEqual([]);
+  });
+
+  it('middle-row jumps are smaller than normal floor-to-ceiling jumps', () => {
+    const middleHops = hops.filter((h) => h.from === 'middle' || h.to === 'middle');
+    const normalHops = hops.filter((h) => h.from !== 'middle' && h.to !== 'middle');
+    const average = (list: typeof hops) => list.reduce((sum, h) => sum + h.travel, 0) / list.length;
+    expect(middleHops.length).toBeGreaterThan(300);
+    expect(Math.max(...middleHops.map((h) => h.travel))).toBeLessThanOrEqual(Math.min(...normalHops.map((h) => h.travel)));
+    expect(average(middleHops)).toBeLessThan(average(normalHops) * 0.6);
   });
 });
 

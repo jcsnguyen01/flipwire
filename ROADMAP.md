@@ -51,7 +51,7 @@ The order matters: the first step is the foundation the others plug into.
    run over one for a short burst of speed, bonus points and a whoosh
    sound. Optional risk/reward: faster means less time to react. Usually
    placed on the safer route.
-6. ⬜ **Middle lane sections.** Every now and then, a third row of platforms
+6. ✅ **Middle lane sections.** (from 400 pts, mint-edged; done before boosts) Every now and then, a third row of platforms
    appears in the middle. Because gravity flips, you can run on **top** of a
    middle platform (gravity down) or **underneath** it (gravity up), so
    flipping from the floor might stop at the middle instead of going all

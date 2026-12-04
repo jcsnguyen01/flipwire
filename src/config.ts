@@ -18,6 +18,7 @@ export const COLORS = {
   wallFill: 0x241e4f, // walls: a purple-tinted navy...
   wallEdge: 0xa78bfa, // ...with violet edges and stripes, so they read as "obstacle"
   wallFace: 0xe4dbff, // pale violet for the side you'd run into
+  middleEdge: 0x7dffc4, // mint outline for middle-row platforms (still a "safe" cool color)
   player: 0xffd166, // warm yellow, stands out against the cool blues
   playerVisor: 0x0e1024, // dark stripe showing which way the runner faces
   danger: 0xff5c7a, // pink-red used when you crash
@@ -134,6 +135,21 @@ export const SPIKES = {
   drawHeight: 16, // how tall the spikes LOOK
   hitHeight: 11, // how tall they really are: a bit smaller, so near misses feel fair
   toothWidth: 12, // width of each spike triangle
+};
+
+// MIDDLE ROW: every now and then a "three-row" section appears, with
+// platforms floating in the middle of the screen. You can run on TOP of a
+// middle platform or hang UNDERNEATH it, so the jumps are about half as
+// tall and the flips come quicker.
+export const MIDDLE = {
+  fromScore: 400, // no middle row before this score
+  sectionChanceEasy: 0.12, // chance, at each stretch, that a three-row section begins
+  sectionChanceHard: 0.3,
+  stretchesMin: 4, // how many stretches a section lasts
+  stretchesMax: 9,
+  takeChance: 0.7, // inside a section, how often the next stretch uses the middle row (when it can)
+  surfaceMin: 250, // highest a middle platform's running surface can be
+  surfaceMax: 290, // lowest
 };
 
 export const SOUND = {
