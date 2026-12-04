@@ -220,12 +220,11 @@ export class LevelGenerator {
     const air = flightDistance(speed, travelIn); // the biggest possible jump into this stretch
     const calm = rng.range(GEN.runMinSec, lerp(GEN.runMaxSec, GEN.runMaxSecHard, hard)) * speed;
     const windowRoll = rng.next();
-    const windowSec = wantGate
+    let windowSec = wantGate
       ? lerp(GATES.windowMinSec, GATES.windowMaxSec, windowRoll)
       : this.nextLift
         ? lerp(LIFTS.windowMinSec, LIFTS.windowMaxSec, windowRoll)
         : lerp(GEN.overlapMinSec, lerp(GEN.overlapMaxSec, GEN.overlapMaxSecHard, hard), windowRoll);
-    const window = windowSec * speed;
 
     // Maybe a NO-FLIP ZONE between the window and the end hazard: the
     // platform carries on looking safe, but you must flip before the zone.
@@ -235,17 +234,26 @@ export class LevelGenerator {
     const wantZone =
       !liftPlan && !wantGate && !this.nextLift &&
       score >= NOFLIP.fromScore && zoneRoll < lerp(NOFLIP.chanceEasy, NOFLIP.chanceHard, hard);
-    const zoneLength = wantZone ? lerp(NOFLIP.lengthMinSec, NOFLIP.lengthMaxSec, zoneLengthRoll) * speed : 0;
+    const zoneMax = lerp(NOFLIP.lengthMaxSecEasy, NOFLIP.lengthMaxSecHard, hard); // zones grow as it gets harder
+    const zoneLength = wantZone ? lerp(NOFLIP.lengthMinSec, zoneMax, zoneLengthRoll) * speed : 0;
+    // A zone gets a long window before it: time to see it coming and react.
+    if (wantZone) windowSec = lerp(NOFLIP.windowMinSec, NOFLIP.windowMaxSec, windowRoll);
+    const window = windowSec * speed;
 
+    // The zone runs right up to the danger. It also has to be at least as
+    // long as the usual safety gap before that danger (so a flip just
+    // before the zone still clears a wall), but the two aren't added.
+    const zoneSpan = wantZone ? Math.max(zoneLength, clearance) : 0;
     // With a zone, the window ends a moment before it (a flip can happen a
     // frame late), so add that moment rather than shortening the window.
     const lag = wantZone ? flipLag(speed) : 0;
-    const overlapOut = window + lag + zoneLength + clearance; // the next stretch must reach back this far
+    const tail = wantZone ? lag + zoneSpan : clearance; // from the window's end to the danger
+    const overlapOut = window + tail; // the next stretch must reach back this far
     const end = start + arrive + air + calm + overlapOut;
-    const lockFrom = end - clearance - zoneLength; // where the zone starts
+    const lockFrom = end - zoneSpan; // where the zone starts
     const flipWindow: FlipWindow = {
       from: end - overlapOut,
-      to: end - clearance - zoneLength - lag,
+      to: end - tail,
       endsAt,
       naiveFrom: end - overlapOut,
     };
@@ -321,7 +329,8 @@ export class LevelGenerator {
     //    (Not on or after a lift, or after a gate: those trim the window themselves.)
     const landingRoll = rng.next();
     const reachRoll = rng.next();
-    const plain = !isLift && !this.heldLift && this.heldGateRoll === null;
+    // (Not after a no-flip zone either: its long window is meant to stay long.)
+    const plain = !isLift && !this.heldLift && this.heldGateRoll === null && this.heldWindow.lockedFrom === undefined;
     if (plain && score >= SPIKES.fromScore && landingRoll < lerp(SPIKES.landingChanceEasy, SPIKES.landingChanceHard, hard)) {
       const prev = this.heldWindow;
       // Shortest possible flip across the actual gap between the two surfaces.

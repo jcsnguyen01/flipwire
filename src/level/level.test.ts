@@ -129,7 +129,10 @@ describe('no-flip zones', () => {
       expect(zone).toBeDefined();
       expect(w.to).toBeLessThan(zone.x); // the window closes before the zone...
       expect(zone.x - w.to).toBeLessThan(30); // ...just before it (a frame or two)
-      expect(w.to - w.from).toBeGreaterThanOrEqual(SPIKES.minWindowSec * speedAt(w.from - PLAYER.x) - 1); // and is still a fair size (within a pixel)
+      // The window before a zone is long: time to see the zone and react.
+      expect((w.to - w.from) / speedAt(w.from - PLAYER.x)).toBeGreaterThanOrEqual(NOFLIP.windowMinSec * 0.97);
+      // And the zone itself is short.
+      expect(zone.width / speedAt(zone.x - PLAYER.x)).toBeLessThan(0.5);
       // It lasts at least the minimum, and ends exactly where the danger
       // starts: the end of the platform, or the start of its wall or spikes.
       expect(zone.width / speedAt(zone.x)).toBeGreaterThanOrEqual(NOFLIP.lengthMinSec * 0.95);

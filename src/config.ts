@@ -259,8 +259,11 @@ export const NOFLIP = {
   fromScore: 350,
   chanceEasy: 0.25, // chance a stretch has one
   chanceHard: 0.4,
-  lengthMinSec: 0.35, // how long it lasts (seconds of running)
-  lengthMaxSec: 0.7,
+  lengthMinSec: 0.2, // how long it lasts (seconds of running)...
+  lengthMaxSecEasy: 0.3, // ...at most this long at first...
+  lengthMaxSecHard: 0.45, // ...growing to this as the game gets harder
+  windowMinSec: 0.35, // the flip window before a zone is long, so there's time
+  windowMaxSec: 0.6, //   to see the zone coming and react
 };
 
 // Every flip window over a lift or gate keeps at least this much safe time.
