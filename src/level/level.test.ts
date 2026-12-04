@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_HEIGHT, GATES, LIFTS, MIDDLE, OBSTACLES, SCORE, SPEED, SPIKES } from '../config';
+import { GAME_HEIGHT, GATES, LIFTS, MIDDLE, NOFLIP, OBSTACLES, PLAYER, SCORE, SPEED, SPIKES } from '../config';
 import { difficultyAt, speedAt } from './difficulty';
 import { LevelGenerator, type PlatformData } from './LevelGenerator';
 import { simulateRun, type FlipTiming } from './simulate';
@@ -100,6 +100,59 @@ describe('spikes', () => {
     for (let seed = 1; seed <= 50; seed++) {
       expect(simulateRun(seed, 'ignoreSpikes', DISTANCE).reason).toBe('spiked');
     }
+  });
+});
+
+describe('no-flip zones', () => {
+  const levels = Array.from({ length: 50 }, (_, i) => new LevelGenerator(i + 1).generateUpTo(DISTANCE));
+  const all = levels.flat();
+  const zones = all.filter((p) => p.kind === 'noflip');
+
+  it('adds plenty of them', () => {
+    expect(zones.length).toBeGreaterThan(200);
+  });
+
+  it('keeps them away until their starting score', () => {
+    expect(Math.min(...zones.map((z) => z.x)) / SCORE.pixelsPerPoint).toBeGreaterThan(NOFLIP.fromScore);
+  });
+
+  // Each level's stretches that end in a no-flip zone, with that level's pieces.
+  const lockedSlabs = levels.flatMap((level) =>
+    level.filter((p) => p.flipWindow?.lockedFrom !== undefined).map((slab) => ({ slab, level })),
+  );
+
+  it('puts each zone right after its flip window, ending where the danger starts', () => {
+    expect(lockedSlabs.length).toBe(zones.length);
+    for (const { slab, level } of lockedSlabs) {
+      const w = slab.flipWindow!;
+      const zone = level.find((z) => z.kind === 'noflip' && z.x === w.lockedFrom)!;
+      expect(zone).toBeDefined();
+      expect(w.to).toBeLessThan(zone.x); // the window closes before the zone...
+      expect(zone.x - w.to).toBeLessThan(30); // ...just before it (a frame or two)
+      expect(w.to - w.from).toBeGreaterThanOrEqual(SPIKES.minWindowSec * speedAt(w.from - PLAYER.x) - 1); // and is still a fair size (within a pixel)
+      // It lasts at least the minimum, and ends exactly where the danger
+      // starts: the end of the platform, or the start of its wall or spikes.
+      expect(zone.width / speedAt(zone.x)).toBeGreaterThanOrEqual(NOFLIP.lengthMinSec * 0.95);
+      const zoneEnd = zone.x + zone.width;
+      const dangerStarts = level.some(
+        (p) => (p.kind === 'wall' || p.kind === 'spikes') && p.lane === slab.lane && Math.abs(p.x - zoneEnd) < 0.01,
+      );
+      expect(dangerStarts || Math.abs(slab.x + slab.width - zoneEnd) < 0.01).toBe(true);
+    }
+  });
+
+  it('never mixes zones with lifts or gates in the same stretch', () => {
+    for (const { slab, level } of lockedSlabs) {
+      const w = slab.flipWindow!;
+      expect(slab.motion).toBeUndefined(); // not a lift
+      expect(level.some((p) => p.kind === 'gate' && p.x >= w.from && p.x <= w.lockedFrom!)).toBe(false); // no gate in its window
+    }
+  });
+
+  it('zones really lock: a robot that waits until it is inside one dies', () => {
+    let died = 0;
+    for (let seed = 1; seed <= 50; seed++) if (!simulateRun(seed, 'ignoreNoFlip', DISTANCE).survived) died++;
+    expect(died).toBe(50);
   });
 });
 

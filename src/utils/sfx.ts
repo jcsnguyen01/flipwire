@@ -135,6 +135,11 @@ export const sfx = {
     tone({ type: 'square', from: 784, to: 784, duration: 0.14, volume: 0.08, delay: 0.08 }); // G
   },
 
+  // A dull, low "bonk": you tapped inside a no-flip zone.
+  locked(): void {
+    tone({ type: 'square', from: 150, to: 110, duration: 0.09, volume: 0.07 });
+  },
+
   // A light double "ding" every 100 points.
   milestone(): void {
     tone({ type: 'triangle', from: 1047, to: 1047, duration: 0.08, volume: 0.13 });

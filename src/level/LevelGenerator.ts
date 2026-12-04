@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GATES, GEN, LANES, LIFTS, MIDDLE, MIN_SAFE_SEC, OBSTACLES, PLATFORM, PLAYER, SPEED, SPIKES } from '../config';
+import { GAME_HEIGHT, GATES, GEN, LANES, LIFTS, MIDDLE, MIN_SAFE_SEC, NOFLIP, OBSTACLES, PLATFORM, PLAYER, SPEED, SPIKES } from '../config';
 import { difficultyAt, lerp, scoreAt, speedAt } from './difficulty';
 import { flip, motionOffset, movePieces, STEP, stepRunner, toPiece, type Motion, type Piece, type Runner } from './physics';
 import { Random } from './Random';
@@ -72,10 +72,12 @@ export interface FlipWindow {
   to: number;
   endsAt: EndHazard; // what's waiting if you flip too late
   naiveFrom: number; // where the window would start without landing spikes (tests use this)
+  lockedFrom?: number; // where a no-flip zone starts, if this stretch has one
 }
 
 // One rectangle: x/y is its top-left corner, in world pixels.
 //  'platform' and 'wall' are solid. 'spikes' and 'gate' are deadly zones.
+//  'noflip' is a no-flip zone: flipping doesn't work while you're in it.
 //  Anything with `motion` moves; its x/y is then its middle position.
 export interface PlatformData {
   x: number;
@@ -84,7 +86,7 @@ export interface PlatformData {
   height: number;
   lane: Lane;
   row: Row;
-  kind: 'platform' | 'wall' | 'spikes' | 'gate';
+  kind: 'platform' | 'wall' | 'spikes' | 'gate' | 'noflip';
   flipWindow?: FlipWindow; // on the last platform of a stretch
   motion?: Motion;
 }
@@ -224,9 +226,30 @@ export class LevelGenerator {
         ? lerp(LIFTS.windowMinSec, LIFTS.windowMaxSec, windowRoll)
         : lerp(GEN.overlapMinSec, lerp(GEN.overlapMaxSec, GEN.overlapMaxSecHard, hard), windowRoll);
     const window = windowSec * speed;
-    const overlapOut = window + clearance; // the next stretch must reach back this far
+
+    // Maybe a NO-FLIP ZONE between the window and the end hazard: the
+    // platform carries on looking safe, but you must flip before the zone.
+    // (Not with lifts or gates: one challenge at a time.)
+    const zoneRoll = rng.next();
+    const zoneLengthRoll = rng.next();
+    const wantZone =
+      !liftPlan && !wantGate && !this.nextLift &&
+      score >= NOFLIP.fromScore && zoneRoll < lerp(NOFLIP.chanceEasy, NOFLIP.chanceHard, hard);
+    const zoneLength = wantZone ? lerp(NOFLIP.lengthMinSec, NOFLIP.lengthMaxSec, zoneLengthRoll) * speed : 0;
+
+    // With a zone, the window ends a moment before it (a flip can happen a
+    // frame late), so add that moment rather than shortening the window.
+    const lag = wantZone ? flipLag(speed) : 0;
+    const overlapOut = window + lag + zoneLength + clearance; // the next stretch must reach back this far
     const end = start + arrive + air + calm + overlapOut;
-    const flipWindow: FlipWindow = { from: end - overlapOut, to: end - clearance, endsAt, naiveFrom: end - overlapOut };
+    const lockFrom = end - clearance - zoneLength; // where the zone starts
+    const flipWindow: FlipWindow = {
+      from: end - overlapOut,
+      to: end - clearance - zoneLength - lag,
+      endsAt,
+      naiveFrom: end - overlapOut,
+    };
+    if (wantZone) flipWindow.lockedFrom = lockFrom;
 
     let surface = startSurface;
 
@@ -259,7 +282,8 @@ export class LevelGenerator {
     }
     pieces.push(lastSlab);
 
-    // 4. The end hazard itself.
+    // 4. The end hazard itself, and the no-flip zone leading up to it.
+    if (wantZone) pieces.push({ x: lockFrom, y: 0, width: end - lockFrom, height: GAME_HEIGHT, lane, row, kind: 'noflip' });
     if (endsAt === 'wall') pieces.push(this.wall(lane, row, end, wallWidth * speed, surface, wallHeight));
     if (endsAt === 'spikes') pieces.push(this.spikes(lane, row, end, spikeLength, surface));
 
@@ -339,7 +363,7 @@ export class LevelGenerator {
   private fitLift(lift: PlatformData, pit: PlatformData, own: FlipWindow, speed: number): boolean {
     const min = MIN_SAFE_SEC * speed;
     const prev = this.heldWindow;
-    const arrival = this.safeFlips(prev.from, prev.to, [...this.held.filter((p) => p.kind !== 'spikes' && p.kind !== 'gate'), lift], [...this.held.filter((p) => p.kind === 'spikes' || p.kind === 'gate'), pit], 0);
+    const arrival = this.safeFlips(prev.from, prev.to, [...this.held.filter((p) => p.kind === 'platform' || p.kind === 'wall'), lift], [...this.held.filter((p) => p.kind === 'spikes' || p.kind === 'gate'), pit], 0);
     if (!arrival || arrival.to - arrival.from < min) return false;
 
     // From the first possible landing, how far can you ride before the pit?

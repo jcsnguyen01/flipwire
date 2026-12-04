@@ -252,6 +252,17 @@ export const GATES = {
   windowMaxSec: 0.95, // ...because the gate blocks part of them
 };
 
+// NO-FLIP ZONES: a frosted band where flipping is locked. It covers the
+// last part of a stretch, before the end hazard (a gap, wall or spikes),
+// so you must flip BEFORE you enter: once inside, you're committed.
+export const NOFLIP = {
+  fromScore: 350,
+  chanceEasy: 0.25, // chance a stretch has one
+  chanceHard: 0.4,
+  lengthMinSec: 0.35, // how long it lasts (seconds of running)
+  lengthMaxSec: 0.7,
+};
+
 // Every flip window over a lift or gate keeps at least this much safe time.
 export const MIN_SAFE_SEC = 0.13;
 

@@ -14,6 +14,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private pendingFlipAt = -Infinity;
   private wasGrounded = false;
   private baseScale = 1; // normal size, so the squash animation knows what to return to
+  // True while the runner is in a no-flip zone (the scene sets it every frame).
+  flipLocked = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'player');
@@ -45,6 +47,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   // Called when the player taps. You can only flip while standing on
   // something; that rule is what makes the game a skill test.
   requestFlip(): void {
+    if (this.flipLocked) {
+      this.emit('locked'); // in a no-flip zone: the tap does nothing (the scene shows why)
+      return;
+    }
     if (this.isGrounded) {
       this.flip();
     } else {
@@ -70,7 +76,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.wasGrounded = grounded;
 
     const buffered = this.scene.time.now - this.pendingFlipAt <= PLAYER.flipBufferMs;
-    if (buffered && grounded) this.flip();
+    if (buffered && grounded && !this.flipLocked) this.flip();
+    if (this.flipLocked) this.pendingFlipAt = -Infinity; // a tap saved from before the zone doesn't count inside it
   }
 
   private flip(): void {

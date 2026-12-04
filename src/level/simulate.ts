@@ -21,8 +21,10 @@ import { flip, movePieces, STEP, stepRunner, toPiece, type Piece, type Runner } 
 //   'ignoreWalls'  plays normally but never flips before a wall
 //   'ignoreSpikes' flips as early as it could WITHOUT landing spikes, and
 //                  never flips before edge spikes
+//   'ignoreNoFlip' plays normally, but where there's a no-flip zone it
+//                  waits until it's inside the zone before trying to flip
 
-export type FlipTiming = 'early' | 'middle' | 'late' | 'ignoreWalls' | 'ignoreSpikes';
+export type FlipTiming = 'early' | 'middle' | 'late' | 'ignoreWalls' | 'ignoreSpikes' | 'ignoreNoFlip';
 
 export interface SimResult {
   survived: boolean;
@@ -36,6 +38,7 @@ export function simulateRun(seed: number, timing: FlipTiming, maxDistance: numbe
   const level = new LevelGenerator(seed);
   let solids: Piece[] = []; // platforms and walls
   let hazards: Piece[] = []; // spikes and gates: deadly to touch
+  let zones: PlatformData[] = []; // no-flip zones
 
   let camX = 0; // how far the screen has scrolled
   const r: Runner = { x: PLAYER.x, y: level.startSurfaceY - PLAYER.size / 2, vy: 0, dir: 1, grounded: false, riding: null };
@@ -48,15 +51,19 @@ export function simulateRun(seed: number, timing: FlipTiming, maxDistance: numbe
 
     // Keep the level built ahead of the screen; forget pieces far behind.
     for (const piece of level.generateUpTo(camX + GAME_WIDTH + 200)) {
-      (piece.kind === 'spikes' || piece.kind === 'gate' ? hazards : solids).push(toPiece(piece));
+      if (piece.kind === 'noflip') zones.push(piece);
+      else (piece.kind === 'spikes' || piece.kind === 'gate' ? hazards : solids).push(toPiece(piece));
     }
+    zones = zones.filter((z) => z.x + z.width > camX - 100);
     solids = solids.filter((p) => p.x + p.width > camX - 100);
     hazards = hazards.filter((p) => p.x + p.width > camX - 100);
     movePieces(solids, camX);
     movePieces(hazards, camX);
 
     // The robot's decision: flip now?
-    if (r.grounded && shouldFlip(solids, r.x, r.y, r.dir, timing)) {
+    // (Same rule as the game: no flipping while the runner's center is in a no-flip zone.)
+    const locked = zones.some((z) => r.x >= z.x && r.x <= z.x + z.width);
+    if (r.grounded && !locked && shouldFlip(solids, r.x, r.y, r.dir, timing)) {
       flip(r);
       flips++;
     }
@@ -87,7 +94,8 @@ function shouldFlip(platforms: Piece[], x: number, y: number, dir: 1 | -1, timin
   if (timing === 'ignoreSpikes' && w.endsAt === 'spikes') return false;
 
   const target =
-    timing === 'early' ? w.from
+    timing === 'ignoreNoFlip' && w.lockedFrom !== undefined ? w.lockedFrom + 10
+    : timing === 'early' ? w.from
     : timing === 'late' ? w.to
     : timing === 'ignoreSpikes' ? w.naiveFrom
     : (w.from + w.to) / 2; // 'middle' and 'ignoreWalls'

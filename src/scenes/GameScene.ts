@@ -179,6 +179,13 @@ export class GameScene extends Phaser.Scene {
 
     this.player.on('flip', (goingUp: boolean) => sfx.flip(goingUp));
 
+    // Tapped inside a no-flip zone: a dull "bonk", and the zone flickers.
+    this.player.on('locked', () => {
+      sfx.locked();
+      const zone = this.spawner.noFlipZoneAt(this.player.x);
+      if (zone) this.tweens.add({ targets: zone.look, alpha: 0.35, duration: 70, yoyo: true });
+    });
+
     this.player.on('land', () => {
       sfx.land();
       const dir = this.player.direction; // 1 = on a floor, -1 = on a ceiling
@@ -237,6 +244,7 @@ export class GameScene extends Phaser.Scene {
     this.moveMovingPlatforms(cam.scrollX);
 
     this.player.run(this.speed, cam.scrollX + PLAYER.x);
+    this.player.flipLocked = !!this.spawner.noFlipZoneAt(this.player.x); // in a no-flip zone?
     this.player.update();
 
     this.spawner.fillUpTo(cam.scrollX + GAME_WIDTH);

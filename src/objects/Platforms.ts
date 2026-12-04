@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, SPIKES } from '../config';
+import { COLORS, GAME_HEIGHT, SPIKES } from '../config';
 import { LevelGenerator, type PlatformData } from '../level/LevelGenerator';
 import { themeAtX } from '../utils/theme';
 
@@ -11,6 +11,8 @@ export class PlatformSpawner {
   // Moving things currently in the world: lifts (solid rectangles) and
   // gates (deadly zones). GameScene moves them each frame.
   moving: (Phaser.GameObjects.Rectangle | Phaser.GameObjects.Zone)[] = [];
+  // No-flip zones currently in the world (GameScene checks them each frame).
+  noFlipZones: { from: number; to: number; look: Phaser.GameObjects.Graphics }[] = [];
 
   constructor(
     private scene: Phaser.Scene,
@@ -30,6 +32,7 @@ export class PlatformSpawner {
     for (const p of this.level.generateUpTo(rightEdgeX + 200)) {
       if (p.kind === 'spikes') this.addSpikes(p);
       else if (p.kind === 'gate') this.addGate(p);
+      else if (p.kind === 'noflip') this.addNoFlipZone(p);
       else this.addPlatform(p);
     }
   }
@@ -48,6 +51,16 @@ export class PlatformSpawner {
       }
     }
     this.moving = this.moving.filter((r) => r.active); // forget destroyed ones
+    this.noFlipZones = this.noFlipZones.filter((z) => {
+      if (z.to >= leftEdgeX - 50) return true;
+      z.look.destroy();
+      return false;
+    });
+  }
+
+  // The no-flip zone the runner's center is in right now, if any.
+  noFlipZoneAt(x: number): { from: number; to: number; look: Phaser.GameObjects.Graphics } | undefined {
+    return this.noFlipZones.find((z) => x >= z.from && x <= z.to);
   }
 
   private addPlatform(p: PlatformData): void {
@@ -123,6 +136,30 @@ export class PlatformSpawner {
     zone.setData('skin', bar);
     this.scene.tweens.add({ targets: bar, alpha: 0.75, duration: 260, yoyo: true, repeat: -1 }); // a gentle buzz
     this.moving.push(zone);
+  }
+
+  // A NO-FLIP ZONE: a frosted band across the whole screen, with dashed
+  // edges and a lock in the middle. White, so it suits every world, and
+  // drawn behind everything else, so it never hides a platform or spikes.
+  private addNoFlipZone(p: PlatformData): void {
+    const g = this.scene.add.graphics().setDepth(-2.5);
+    g.fillStyle(0xffffff, 0.07).fillRect(p.x, 0, p.width, GAME_HEIGHT);
+
+    // Dashed lines down both edges.
+    g.lineStyle(2, 0xffffff, 0.45);
+    for (const x of [p.x, p.x + p.width]) {
+      for (let y = 4; y < GAME_HEIGHT; y += 18) g.lineBetween(x, y, x, y + 10);
+    }
+
+    // Padlocks (a rounded body and a curved "shackle" on top): one in the
+    // middle and one near the bottom edge, where platforms rarely cover it.
+    const cx = p.x + p.width / 2;
+    for (const cy of [GAME_HEIGHT / 2, GAME_HEIGHT - 26]) {
+      g.fillStyle(0xffffff, 0.4).fillRoundedRect(cx - 11, cy - 4, 22, 18, 4);
+      g.lineStyle(4, 0xffffff, 0.4).beginPath().arc(cx, cy - 4, 7, Math.PI, 0).strokePath();
+    }
+
+    this.noFlipZones.push({ from: p.x, to: p.x + p.width, look: g });
   }
 
   // Faint guide rails at both ends of a moving platform, as tall as the
