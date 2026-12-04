@@ -125,7 +125,7 @@ describe('three-row sections (the middle row)', () => {
     expect(middles.length).toBeGreaterThan(300);
   });
 
-  it('keeps the middle row away until after spikes', () => {
+  it('keeps the middle row away until its starting score', () => {
     const earliest = Math.min(...middles.map((p) => p.x));
     expect(earliest / SCORE.pixelsPerPoint).toBeGreaterThan(MIDDLE.fromScore);
   });

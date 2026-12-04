@@ -142,8 +142,8 @@ export const SPIKES = {
 // middle platform or hang UNDERNEATH it, so the jumps are about half as
 // tall and the flips come quicker.
 export const MIDDLE = {
-  fromScore: 400, // no middle row before this score
-  sectionChanceEasy: 0.12, // chance, at each stretch, that a three-row section begins
+  fromScore: 200, // no middle row before this score
+  sectionChanceEasy: 0.2, // chance, at each stretch, that a three-row section begins
   sectionChanceHard: 0.3,
   stretchesMin: 4, // how many stretches a section lasts
   stretchesMax: 9,
