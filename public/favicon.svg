@@ -1,0 +1,8 @@
+<!-- App icon (browser tab + phone home screen). Turned into public/icon-*.png by `npm run art`. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0e1024"/>
+  <rect x="56" y="92" width="400" height="26" fill="#1d2147" stroke="#5ee7ff" stroke-width="6"/>
+  <rect x="56" y="394" width="400" height="26" fill="#1d2147" stroke="#5ee7ff" stroke-width="6"/>
+  <rect x="176" y="196" width="160" height="160" rx="20" fill="#ffd166"/>
+  <rect x="268" y="230" width="44" height="40" rx="8" fill="#0e1024"/>
+</svg>

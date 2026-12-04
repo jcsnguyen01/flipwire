@@ -30,20 +30,20 @@ new people are trying the game.
 
 | | Idea | Size | Why |
 |---|---|---|---|
-| 🔜 | **Nice link preview** | S | When you text the link, show a picture and "Flipwire: tap to flip gravity" instead of a bare URL. More friends tap it. |
+| ✅ | **Nice link preview** (+ icon for the browser tab and home screen) | S | When you text the link, show a picture and "Flipwire: tap to flip gravity" instead of a bare URL. More friends tap it. |
 | 🔜 | **First-run tutorial** | S | Three quick prompts on the first run ("Tap to flip!", "Flip before the wall", "Avoid pink spikes") instead of learning by dying. |
 | 🔜 | **Share your score** | S | A "Share" button on game over: *"I scored 1,234 in Flipwire. Beat me!"* plus the link. Uses the phone's own share menu. |
 | ⬜ | **Pause** | S | A pause button, and auto-pause when you switch apps or get a text. Today a notification can cost you a run. |
 | ⬜ | **"What got you" on game over** | S | Show *Spiked*, *Pushed off* or *Fell*, so a death feels like a lesson, not random. |
 | ⬜ | **Add to Home Screen + works offline** | M | An icon on the phone's home screen, opens full screen and plays without internet (a "PWA"). Almost an app, without the app store. |
-| ⬜ | **Update the deploy tools** | S | Clears the Node.js 20 warning in GitHub Actions. Housekeeping. |
+| ✅ | **Update the deploy tools** | S | Clears the Node.js 20 warning in GitHub Actions. Housekeeping. |
 
 ## Phase 2: More variety and challenge
 *Goal: runs stay surprising, and good players have something to master.*
+(Speed boosts are **not** in solo mode: they belong to Race mode in Phase 3.)
 
 | | Idea | Size | Why |
 |---|---|---|---|
-| ⬜ | **Speed boost pads** | M | Mario Kart-style arrows: a burst of speed and bonus points, at the cost of less time to react. |
 | ⬜ | **Tune the difficulty curve** | M | Play-test with friends, then adjust when each obstacle starts and how fast it ramps. |
 | ⬜ | **Near-miss bonus** | S | Extra points and a sound for flipping at the last possible moment. Rewards skill and risk. |
 | 💡 | **Moving platforms** | M | Platforms that slide up and down, so the window is about timing, not just place. |
@@ -53,7 +53,35 @@ new people are trying the game.
 | 💡 | **World themes** | M | Colors shift every 1,000 points (night → neon → sunset), so progress *feels* like progress. |
 | 💡 | **Music that speeds up** | M | Generated background beat whose tempo follows your speed. |
 
-## Phase 3: Reasons to come back
+## Phase 3: Play with friends
+*Goal: friends compete with each other, not just alongside each other.*
+Built in this order; each step reuses the one before.
+
+| | Idea | Size | Server? | Why |
+|---|---|---|---|---|
+| ⬜ | **Challenge link** | S–M | No | "Beat my 1,234 on this exact level": the link carries the level's seed and your score. Possible today because of seeds. |
+| ⬜ | **Race mode: rules and boosts, tried on one screen** | M | No | A second version of the game for racing. Prototype it with 2 players on one phone/laptop first (left half vs right half of the screen), so the rules can be tuned before anything goes online. |
+| ⬜ | **Party race online** | L | Yes (live) | Send a **party link**; friends who open it join the same race on the same level. Last one standing wins. |
+| 💡 | **Ghost race** | M | No | Race a see-through replay of your own best run (or a friend's). |
+| 💡 | **Friends leaderboard** | M–L | Yes (small) | Everyone's best solo and race results in one list. |
+
+### Race mode: how it's different from solo
+- **Same level for everyone** (same seed), all runners on screen together,
+  each in their own color.
+- **The screen follows the leader.** Fall too far behind and the left edge
+  pushes you out. Hit a wall, spikes or fall, and you're out too.
+- **Last one standing wins.** A short round, then a results screen and "Race again".
+- **Speed boost pads live here.** Mario Kart-style arrows on the platforms.
+  In solo they'd only make things harder, but in a race a boost pushes you
+  ahead and drags the screen forward, putting pressure on everyone behind.
+  Usually on the riskier route, so grabbing one is a choice.
+- **Online party:** one player taps "Create party" and shares the link (or a
+  4-letter code); friends open it and appear in a lobby; the host taps Start.
+  Needs a small live server to pass runner positions between phones many
+  times a second. Free or cheap hosted services exist for this, and we'd
+  pick one when we get there.
+
+## Phase 4: Reasons to come back
 *Goal: players return tomorrow, not just today.*
 
 | | Idea | Size | Why |
@@ -63,19 +91,6 @@ new people are trying the game.
 | 💡 | **Missions** | M | "Flip 50 times in one run", "Reach 500 without touching a middle platform". Small goals beyond high score. |
 | 💡 | **Unlockable looks** | M | Runner colors and trail styles earned at score milestones. |
 | 💡 | **Coins on risky routes** | M | Collect them to spend on looks (never real money). Adds a risk/reward choice. |
-
-## Phase 4: Play with friends
-*Goal: friends compete with each other, not just alongside each other.*
-Ordered from easiest to hardest; each one builds on the one before.
-
-| | Idea | Size | Server? | Why |
-|---|---|---|---|---|
-| ⬜ | **Challenge link** | S–M | No | "Beat my 1,234 on this exact level": the link carries the level's seed and your score. Possible today because of seeds. |
-| ⬜ | **Ghost race** | M | No | Race a see-through replay of your own best run. |
-| 💡 | **Same-phone 2-player** | M | No | Split screen: left half controls player 1, right half player 2. Last one alive wins. |
-| 💡 | **Friends leaderboard** | M–L | Yes (small) | Scores saved online, so everyone sees the top 10. Needs a free database service. |
-| 💡 | **Ghost of a friend** | L | Yes | Challenge link plus your friend's actual run as a ghost. |
-| 💡 | **Live online racing** | L | Yes (always on) | Real-time races. The most work by far (servers, lag, cheating). Best left until lots of people play. |
 
 ## Phase 5: A real app
 *Goal: Flipwire on the App Store and Google Play.*
@@ -104,9 +119,9 @@ Ordered from easiest to hardest; each one builds on the one before.
 ## How to pick what's next
 A good rule: **finish Phase 1 first.** It's small, and it makes the link you
 already shared work better for every new friend. After that, choose by what
-you want more of: *more fun to play* (Phase 2), *more reasons to return*
-(Phase 3) or *more competition* (Phase 4). The **Challenge link** in Phase 4
-is a great early pick: small, no server needed, and very shareable.
+you want more of: *more fun to play* (Phase 2), *more competition*
+(Phase 3) or *more reasons to return* (Phase 4). The **Challenge link** in
+Phase 3 is a great early pick: small, no server needed, and very shareable.
 
 Every feature still follows the same routine: build in small steps, prove
 with the test robot that levels stay beatable, try it on your phone, then
