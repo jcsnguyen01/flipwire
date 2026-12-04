@@ -15,6 +15,9 @@ export const COLORS = {
   backgroundDot: 0x20254d, // faint dots that scroll behind everything
   platformFill: 0x1d2147, // slightly lighter navy
   platformEdge: 0x5ee7ff, // bright cyan outline
+  wallFill: 0x241e4f, // walls: a purple-tinted navy...
+  wallEdge: 0xa78bfa, // ...with violet edges and stripes, so they read as "obstacle"
+  wallFace: 0xe4dbff, // pale violet for the side you'd run into
   player: 0xffd166, // warm yellow, stands out against the cool blues
   playerVisor: 0x0e1024, // dark stripe showing which way the runner faces
   danger: 0xff5c7a, // pink-red used when you crash
