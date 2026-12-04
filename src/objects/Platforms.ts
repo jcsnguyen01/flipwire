@@ -11,6 +11,8 @@ export class PlatformSpawner {
   // Moving things currently in the world: lifts (solid rectangles) and
   // gates (deadly zones). GameScene moves them each frame.
   moving: (Phaser.GameObjects.Rectangle | Phaser.GameObjects.Zone)[] = [];
+  // Crumbling platforms currently in the world (GameScene times and drops them).
+  crumbling: Phaser.GameObjects.Rectangle[] = [];
   // No-flip zones currently in the world (GameScene checks them each frame).
   noFlipZones: { from: number; to: number; look: Phaser.GameObjects.Graphics }[] = [];
 
@@ -51,6 +53,7 @@ export class PlatformSpawner {
       }
     }
     this.moving = this.moving.filter((r) => r.active); // forget destroyed ones
+    this.crumbling = this.crumbling.filter((r) => r.active);
     this.noFlipZones = this.noFlipZones.filter((z) => {
       if (z.to >= leftEdgeX - 50) return true;
       z.look.destroy();
@@ -75,8 +78,14 @@ export class PlatformSpawner {
       .rectangle(p.x + p.width / 2, p.y + p.height / 2, p.width, p.height, isWall ? t.wallFill : t.platformFill)
       .setStrokeStyle(2, edge);
     // Keep the designer's notes on the rectangle (useful for debugging/testing).
-    rect.setData({ kind: p.kind, flipWindow: p.flipWindow });
+    rect.setData({ kind: p.kind, flipWindow: p.flipWindow, lane: p.lane });
     if (isWall) rect.setData('decor', this.drawWallDecor(p));
+    if (p.crumbleSec) {
+      rect.setStrokeStyle(2, edge, 0.6); // a slightly faded edge...
+      rect.setData({ crumbleSec: p.crumbleSec, homeX: rect.x });
+      rect.setData('decor', this.drawCracks(p, edge)); // ...and cracks
+      this.crumbling.push(rect);
+    }
     if (p.motion) {
       // Remember its middle position; GameScene slides it from there.
       rect.setData({ motion: p.motion, baseY: p.y });
@@ -175,6 +184,24 @@ export class PlatformSpawner {
       g.lineStyle(3, rail, 0.9); // small caps at each end
       g.lineBetween(x - 7, top, x + 7, top);
       g.lineBetween(x - 7, bottom, x + 7, bottom);
+    }
+    return g;
+  }
+
+  // Cracks across a crumbling platform: little zigzags every ~60 pixels.
+  // Drawn from the platform's top-left corner, so GameScene can shake and
+  // drop the drawing together with the platform.
+  private drawCracks(p: PlatformData, color: number): Phaser.GameObjects.Graphics {
+    const g = this.scene.add.graphics({ x: p.x, y: p.y });
+    const h = p.height;
+    g.lineStyle(2, color, 0.55);
+    for (let x = 30; x < p.width - 10; x += 60) {
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x + 7, h * 0.35);
+      g.lineTo(x - 4, h * 0.65);
+      g.lineTo(x + 4, h);
+      g.strokePath();
     }
     return g;
   }

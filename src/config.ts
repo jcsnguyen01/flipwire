@@ -252,6 +252,23 @@ export const GATES = {
   windowMaxSec: 0.95, // ...because the gate blocks part of them
 };
 
+// CRUMBLING PLATFORMS: they look solid, but a moment after you land on one
+// it shakes and falls away. The platform carries on ahead looking safe,
+// but the crumble timer is your real deadline: flip off before it.
+// The level designer works out the timer from the EARLIEST you could
+// land, so there's always a fair window.
+export const CRUMBLE = {
+  fromScore: 250,
+  chanceEasy: 0.3, // chance a stretch crumbles
+  chanceHard: 0.45,
+  delayMinSecEasy: 1.0, // seconds from landing until it falls, at first...
+  delayMaxSecEasy: 1.3,
+  delayMinSecHard: 0.75, // ...and as the game gets harder
+  delayMaxSecHard: 1.0,
+  marginSec: 0.05, // the window closes this long before it falls, to be safe
+  lookSafeSec: 0.35, // how far the platform carries on past the window (it falls before you get there)
+};
+
 // NO-FLIP ZONES: a frosted band where flipping is locked. It covers the
 // last part of a stretch, before the end hazard (a gap, wall or spikes),
 // so you must flip BEFORE you enter: once inside, you're committed.

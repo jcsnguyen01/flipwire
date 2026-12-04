@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_HEIGHT, GATES, LIFTS, MIDDLE, NOFLIP, OBSTACLES, PLAYER, SCORE, SPEED, SPIKES } from '../config';
+import { CRUMBLE, GAME_HEIGHT, GATES, LIFTS, MIDDLE, NOFLIP, OBSTACLES, PLAYER, SCORE, SPEED, SPIKES } from '../config';
 import { difficultyAt, speedAt } from './difficulty';
 import { LevelGenerator, type PlatformData } from './LevelGenerator';
 import { simulateRun, type FlipTiming } from './simulate';
@@ -100,6 +100,44 @@ describe('spikes', () => {
     for (let seed = 1; seed <= 50; seed++) {
       expect(simulateRun(seed, 'ignoreSpikes', DISTANCE).reason).toBe('spiked');
     }
+  });
+});
+
+describe('crumbling platforms', () => {
+  const levels = Array.from({ length: 50 }, (_, i) => new LevelGenerator(i + 1).generateUpTo(DISTANCE));
+  const crumbling = levels.flat().filter((p) => p.crumbleSec);
+
+  it('adds plenty of them', () => {
+    expect(crumbling.length).toBeGreaterThan(200);
+  });
+
+  it('keeps them away until their starting score', () => {
+    expect(Math.min(...crumbling.map((p) => p.x)) / SCORE.pixelsPerPoint).toBeGreaterThan(CRUMBLE.fromScore);
+  });
+
+  it('gives each one a fair flip window, and never mixes them with lifts, walls or spikes at the end', () => {
+    for (const p of crumbling) {
+      const w = p.flipWindow!;
+      expect(w).toBeDefined();
+      expect(p.motion).toBeUndefined();
+      expect(w.endsAt).toBe('none');
+      expect(w.to - w.from).toBeGreaterThanOrEqual(SPIKES.minWindowSec * speedAt(w.from - PLAYER.x) - 1);
+      expect(p.crumbleSec).toBeGreaterThanOrEqual(CRUMBLE.delayMinSecHard);
+      expect(p.crumbleSec).toBeLessThanOrEqual(CRUMBLE.delayMaxSecEasy);
+    }
+  });
+
+  it('is fair in the worst case: land as early as possible, flip off as late as allowed', () => {
+    const failures: string[] = [];
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const result = simulateRun(seed, 'crumbleWorst', DISTANCE);
+      if (!result.survived) failures.push(`seed ${seed}: ${result.reason} at distance ${Math.round(result.distance)}`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('they really fall: a robot that waits on one falls', () => {
+    for (let seed = 1; seed <= 50; seed++) expect(simulateRun(seed, 'ignoreCrumble', DISTANCE).reason).toBe('fell');
   });
 });
 

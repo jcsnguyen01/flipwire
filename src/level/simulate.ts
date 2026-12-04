@@ -13,6 +13,7 @@ import { flip, movePieces, STEP, stepRunner, toPiece, type Piece, type Runner } 
 //   - if the runner ends up inside a platform, push it back out:
 //     from above/below = landing; from the side = blocked by a wall
 //   - moving platforms glide each step, and carry a runner standing on them
+//   - crumbling platforms vanish a set time after the runner first lands on them
 //
 // The robot only decides WHEN to flip. The level designer marks a "flip
 // window" on each stretch; testing the earliest, middle and last moment of
@@ -23,8 +24,13 @@ import { flip, movePieces, STEP, stepRunner, toPiece, type Piece, type Runner } 
 //                  never flips before edge spikes
 //   'ignoreNoFlip' plays normally, but where there's a no-flip zone it
 //                  waits until it's inside the zone before trying to flip
+//   'ignoreCrumble' plays normally, but never flips off a crumbling platform
+// And one extra-careful good robot:
+//   'crumbleWorst' flips as early as it can (so it lands on a crumbling
+//                  platform as early as possible, starting its timer soonest),
+//                  but flips OFF crumbling platforms as late as allowed
 
-export type FlipTiming = 'early' | 'middle' | 'late' | 'ignoreWalls' | 'ignoreSpikes' | 'ignoreNoFlip';
+export type FlipTiming = 'early' | 'middle' | 'late' | 'ignoreWalls' | 'ignoreSpikes' | 'ignoreNoFlip' | 'ignoreCrumble' | 'crumbleWorst';
 
 export interface SimResult {
   survived: boolean;
@@ -45,9 +51,11 @@ export function simulateRun(seed: number, timing: FlipTiming, maxDistance: numbe
   let flips = 0;
   let bumps = 0;
   let wasBlocked = false;
+  let time = 0; // seconds since the start
 
   while (camX < maxDistance) {
     camX += speedAt(camX) * STEP;
+    time += STEP;
 
     // Keep the level built ahead of the screen; forget pieces far behind.
     for (const piece of level.generateUpTo(camX + GAME_WIDTH + 200)) {
@@ -55,7 +63,10 @@ export function simulateRun(seed: number, timing: FlipTiming, maxDistance: numbe
       else (piece.kind === 'spikes' || piece.kind === 'gate' ? hazards : solids).push(toPiece(piece));
     }
     zones = zones.filter((z) => z.x + z.width > camX - 100);
-    solids = solids.filter((p) => p.x + p.width > camX - 100);
+    // Crumbling platforms fall (vanish) their set time after the first landing.
+    solids = solids.filter(
+      (p) => p.x + p.width > camX - 100 && !(p.touchedAt !== undefined && time >= p.touchedAt + p.crumbleSec!),
+    );
     hazards = hazards.filter((p) => p.x + p.width > camX - 100);
     movePieces(solids, camX);
     movePieces(hazards, camX);
@@ -69,6 +80,7 @@ export function simulateRun(seed: number, timing: FlipTiming, maxDistance: numbe
     }
 
     const { bumped, death } = stepRunner(r, solids, hazards, camX);
+    if (r.grounded && r.riding?.crumbleSec && r.riding.touchedAt === undefined) r.riding.touchedAt = time; // starts its timer
     if (bumped && !wasBlocked) bumps++; // count each new bump once
     wasBlocked = bumped;
     if (death) return { survived: false, distance: camX, flips, bumps, reason: death };
@@ -92,9 +104,11 @@ function shouldFlip(platforms: Piece[], x: number, y: number, dir: 1 | -1, timin
   if (!w) return false; // no window here (yet): keep running
   if (timing === 'ignoreWalls' && w.endsAt === 'wall') return false;
   if (timing === 'ignoreSpikes' && w.endsAt === 'spikes') return false;
+  if (timing === 'ignoreCrumble' && current!.crumbleSec) return false;
 
   const target =
     timing === 'ignoreNoFlip' && w.lockedFrom !== undefined ? w.lockedFrom + 10
+    : timing === 'crumbleWorst' ? (current!.crumbleSec ? w.to : w.from)
     : timing === 'early' ? w.from
     : timing === 'late' ? w.to
     : timing === 'ignoreSpikes' ? w.naiveFrom

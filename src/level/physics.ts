@@ -32,7 +32,8 @@ export function motionOffset(m: Motion, cameraX: number): number {
 
 // A piece as physics tracks it: where it is now, where it was one step
 // ago, and its middle position (for moving ones).
-export type Piece = PlatformData & { baseY: number; prevY: number };
+// (`touchedAt`: for a crumbling platform, when the runner first landed on it, in seconds.)
+export type Piece = PlatformData & { baseY: number; prevY: number; touchedAt?: number };
 
 export function toPiece(p: PlatformData): Piece {
   return { ...p, baseY: p.y, prevY: p.y };

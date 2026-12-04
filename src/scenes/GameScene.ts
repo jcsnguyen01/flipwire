@@ -42,6 +42,7 @@ export class GameScene extends Phaser.Scene {
   private passedBest = false; // already celebrated beating the best this run?
   private isDead = false;
   private world = 0; // which theme (THEMES) the runner is in
+  private runTime = 0; // seconds of play this run (stops while paused), for crumble timers
 
   constructor() {
     super('Game');
@@ -58,6 +59,7 @@ export class GameScene extends Phaser.Scene {
     this.bestScore = loadHighScore();
     this.passedBest = false;
     this.isDead = false;
+    this.runTime = 0;
     this.physics.resume();
 
     // Dotted background. setScrollFactor(0) pins it to the screen; we slide
@@ -213,6 +215,7 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     if (this.isDead) return;
     const seconds = delta / 1000;
+    this.runTime += seconds;
 
     // Speed depends on how far we've scrolled (see level/difficulty.ts).
     const cam = this.cameras.main;
@@ -242,6 +245,7 @@ export class GameScene extends Phaser.Scene {
     this.background.tilePositionX = cam.scrollX * 0.3;
     music.setSpeed(this.speed); // the music's tempo follows the runner
     this.moveMovingPlatforms(cam.scrollX);
+    this.updateCrumbling();
 
     this.player.run(this.speed, cam.scrollX + PLAYER.x);
     this.player.flipLocked = !!this.spawner.noFlipZoneAt(this.player.x); // in a no-flip zone?
@@ -262,26 +266,67 @@ export class GameScene extends Phaser.Scene {
   // a lift), instead of floating off when it goes down.
   private moveMovingPlatforms(cameraX: number): void {
     const p = this.player;
-    const body = p.body as Phaser.Physics.Arcade.Body; // measure the physics box, not the drawing
     for (const obj of this.spawner.moving) {
       const motion = obj.getData('motion') as Motion;
       const newY = (obj.getData('baseY') as number) + motionOffset(motion, cameraX) + obj.height / 2; // positioned by their center
       const dy = newY - obj.y;
       if (dy === 0) continue;
 
-      // Is the runner standing on it right now (touching its surface, between its ends)?
-      const left = obj.x - obj.width / 2;
-      const top = obj.y - obj.height / 2;
-      const bottom = obj.y + obj.height / 2;
-      const surfaceGap = p.direction === 1 ? Math.abs(body.bottom - top) : Math.abs(body.top - bottom);
       const isLift = obj.getData('kind') === 'platform';
-      const standingOnIt = isLift && body.right > left && body.left < left + obj.width && surfaceGap < 3;
+      const standingOnIt = isLift && this.isStandingOn(obj);
 
       obj.y = newY;
       (obj.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject(); // move its physics box too
       const skin = obj.getData('skin') as Phaser.GameObjects.Graphics | undefined;
       if (skin) skin.y = newY; // a gate's drawing follows its deadly zone
       if (standingOnIt) p.y += dy;
+    }
+  }
+
+  // Is the runner standing on this right now (touching its surface, between its ends)?
+  private isStandingOn(obj: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Zone): boolean {
+    const p = this.player;
+    const body = p.body as Phaser.Physics.Arcade.Body; // measure the physics box, not the drawing
+    const left = obj.x - obj.width / 2;
+    const top = obj.y - obj.height / 2;
+    const bottom = obj.y + obj.height / 2;
+    const surfaceGap = p.direction === 1 ? Math.abs(body.bottom - top) : Math.abs(body.top - bottom);
+    return body.right > left && body.left < left + obj.width && surfaceGap < 3;
+  }
+
+  // CRUMBLING PLATFORMS: the first time the runner lands on one, its timer
+  // starts. It shakes (harder and harder), then stops being solid and
+  // falls away. (The test robot uses the same timer: see simulate.ts.)
+  private updateCrumbling(): void {
+    for (const rect of this.spawner.crumbling) {
+      if (rect.getData('fallen')) continue;
+      const crumbleSec = rect.getData('crumbleSec') as number;
+      let touchedAt = rect.getData('touchedAt') as number | undefined;
+      if (touchedAt === undefined) {
+        if (!this.player.isGrounded || !this.isStandingOn(rect)) continue;
+        touchedAt = this.runTime;
+        rect.setData('touchedAt', touchedAt);
+        sfx.crack();
+      }
+      const cracks = rect.getData('decor') as Phaser.GameObjects.Graphics;
+      const homeX = rect.getData('homeX') as number;
+      const left = touchedAt + crumbleSec - this.runTime; // seconds until it falls
+
+      if (left > 0) {
+        // Shake, harder as time runs out. Only the drawing moves: its solid
+        // box stays put (static bodies only move when told to).
+        const jitter = Math.sin(this.runTime * 70) * (1 + 3 * (1 - left / crumbleSec));
+        rect.x = homeX + jitter;
+        cracks.x = homeX - rect.width / 2 + jitter;
+        continue;
+      }
+
+      // Time's up: no longer solid, and it drops away from the runner's side.
+      rect.setData('fallen', true);
+      this.physics.world.disable(rect);
+      sfx.crumble();
+      const away = rect.getData('lane') === 'bottom' ? 1 : -1; // floors fall down, ceilings fall up
+      this.tweens.add({ targets: [rect, cracks], y: `+=${away * 180}`, alpha: 0, duration: 500, ease: 'Quad.easeIn' });
     }
   }
 

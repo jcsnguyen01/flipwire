@@ -135,6 +135,16 @@ export const sfx = {
     tone({ type: 'square', from: 784, to: 784, duration: 0.14, volume: 0.08, delay: 0.08 }); // G
   },
 
+  // A tiny "tk": you landed on a crumbling platform and it cracked.
+  crack(): void {
+    noise(0.05, 0.22, 5000, 1500);
+  },
+
+  // A crumbly rumble as a crumbling platform falls away.
+  crumble(): void {
+    noise(0.35, 0.28, 1400, 150);
+  },
+
   // A dull, low "bonk": you tapped inside a no-flip zone.
   locked(): void {
     tone({ type: 'square', from: 150, to: 110, duration: 0.09, volume: 0.07 });

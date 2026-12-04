@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GATES, GEN, LANES, LIFTS, MIDDLE, MIN_SAFE_SEC, NOFLIP, OBSTACLES, PLATFORM, PLAYER, SPEED, SPIKES } from '../config';
+import { CRUMBLE, GAME_HEIGHT, GATES, GEN, LANES, LIFTS, MIDDLE, MIN_SAFE_SEC, NOFLIP, OBSTACLES, PLATFORM, PLAYER, SPEED, SPIKES } from '../config';
 import { difficultyAt, lerp, scoreAt, speedAt } from './difficulty';
 import { flip, motionOffset, movePieces, STEP, stepRunner, toPiece, type Motion, type Piece, type Runner } from './physics';
 import { Random } from './Random';
@@ -89,6 +89,7 @@ export interface PlatformData {
   kind: 'platform' | 'wall' | 'spikes' | 'gate' | 'noflip';
   flipWindow?: FlipWindow; // on the last platform of a stretch
   motion?: Motion;
+  crumbleSec?: number; // a crumbling platform: falls this many seconds after you first land on it
 }
 
 // The next stretch's planned lift (turned into a Motion once we know its speed).
@@ -191,6 +192,13 @@ export class LevelGenerator {
       !liftPlan && row !== 'middle' && plainNext &&
       score >= GATES.fromScore && gateRoll < lerp(GATES.chanceEasy, GATES.chanceHard, hard);
 
+    // Maybe a CRUMBLING platform (not with lifts or gates: one challenge at a time).
+    const crumbleRoll = rng.next();
+    const crumbleDelayRoll = rng.next();
+    const wantCrumble =
+      !liftPlan && !wantGate && !this.nextLift &&
+      score >= CRUMBLE.fromScore && crumbleRoll < lerp(CRUMBLE.chanceEasy, CRUMBLE.chanceHard, hard);
+
     // 1. Pick the end hazard first, because it changes where the window must end.
     //    A wall must stop at least 10px short of the next row, or it would
     //    hit you after you land there (this matters in three-row sections).
@@ -198,8 +206,8 @@ export class LevelGenerator {
     const spikeRoll = rng.next();
     const wallHeight = Math.min(rng.range(OBSTACLES.wallHeightMin, OBSTACLES.wallHeightMax), travelOut - 10);
     let endsAt: EndHazard = 'none';
-    if (liftPlan || wantGate) {
-      // Lifts and gate stretches keep their ends clear: one challenge at a time.
+    if (liftPlan || wantGate || wantCrumble) {
+      // Lifts, gates and crumbling stretches keep their ends clear: one challenge at a time.
     } else if (
       score >= OBSTACLES.wallsFromScore &&
       wallRoll < lerp(OBSTACLES.wallChanceEasy, OBSTACLES.wallChanceHard, hard) &&
@@ -232,7 +240,7 @@ export class LevelGenerator {
     const zoneRoll = rng.next();
     const zoneLengthRoll = rng.next();
     const wantZone =
-      !liftPlan && !wantGate && !this.nextLift &&
+      !liftPlan && !wantGate && !wantCrumble && !this.nextLift &&
       score >= NOFLIP.fromScore && zoneRoll < lerp(NOFLIP.chanceEasy, NOFLIP.chanceHard, hard);
     const zoneMax = lerp(NOFLIP.lengthMaxSecEasy, NOFLIP.lengthMaxSecHard, hard); // zones grow as it gets harder
     const zoneLength = wantZone ? lerp(NOFLIP.lengthMinSec, zoneMax, zoneLengthRoll) * speed : 0;
@@ -248,8 +256,8 @@ export class LevelGenerator {
     // frame late), so add that moment rather than shortening the window.
     const lag = wantZone ? flipLag(speed) : 0;
     const tail = wantZone ? lag + zoneSpan : clearance; // from the window's end to the danger
-    const overlapOut = window + tail; // the next stretch must reach back this far
-    const end = start + arrive + air + calm + overlapOut;
+    let overlapOut = window + tail; // the next stretch must reach back this far
+    let end = start + arrive + air + calm + overlapOut;
     const lockFrom = end - zoneSpan; // where the zone starts
     const flipWindow: FlipWindow = {
       from: end - overlapOut,
@@ -258,6 +266,32 @@ export class LevelGenerator {
       naiveFrom: end - overlapOut,
     };
     if (wantZone) flipWindow.lockedFrom = lockFrom;
+
+    // CRUMBLING: the window must close before the platform falls, even for
+    // a runner who landed as EARLY as possible (their timer started first).
+    // And it can't open before the LATEST possible landing.
+    let crumbleSec = 0;
+    if (wantCrumble) {
+      const flightMin = speed * 0.98 * Math.sqrt((2 * travelInMin) / PLAYER.gravity); // shortest jump in
+      const earliestLanding = this.heldWindow.from + flightMin;
+      const latestLanding = start + arrive + air; // (`air` already has a safety margin)
+      const delay = lerp(
+        lerp(CRUMBLE.delayMinSecEasy, CRUMBLE.delayMinSecHard, hard),
+        lerp(CRUMBLE.delayMaxSecEasy, CRUMBLE.delayMaxSecHard, hard),
+        crumbleDelayRoll,
+      );
+      const deadline = earliestLanding + delay * speed - flipLag(speed) - CRUMBLE.marginSec * speed;
+      const fit = Math.min(window, deadline - latestLanding);
+      if (fit >= GEN.overlapMinSec * speed) {
+        // It fits: the window ends at the deadline, and the platform carries
+        // on a little further, looking safe (it falls before you get there).
+        crumbleSec = delay;
+        flipWindow.to = deadline;
+        flipWindow.from = flipWindow.naiveFrom = deadline - fit;
+        end = deadline + CRUMBLE.lookSafeSec * speed;
+        overlapOut = end - flipWindow.from;
+      }
+    }
 
     let surface = startSurface;
 
@@ -281,13 +315,14 @@ export class LevelGenerator {
     const slabEnd = end + spikeLength;
 
     let lastSlab: PlatformData;
-    if (wantStep && fitsInLane && !liftPlan && calmTo - calmFrom > 40) {
+    if (wantStep && fitsInLane && !liftPlan && !crumbleSec && calmTo - calmFrom > 40) {
       pieces.push(this.slab(lane, row, start, stepX - start, surface));
       surface = lowered;
       lastSlab = this.slab(lane, row, stepX, slabEnd - stepX, surface, flipWindow);
     } else {
       lastSlab = this.slab(lane, row, start, slabEnd - start, surface, flipWindow);
     }
+    if (crumbleSec) lastSlab.crumbleSec = crumbleSec;
     pieces.push(lastSlab);
 
     // 4. The end hazard itself, and the no-flip zone leading up to it.
