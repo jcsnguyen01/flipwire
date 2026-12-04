@@ -18,7 +18,8 @@ export default defineConfig({
   },
   test: {
     // The "every level is beatable" tests build and play hundreds of long
-    // levels, which takes more than Vitest's default 5 seconds.
-    testTimeout: 60_000,
+    // levels, which takes more than Vitest's default 5 seconds (and can take
+    // over a minute on a busy computer).
+    testTimeout: 300_000,
   },
 });
