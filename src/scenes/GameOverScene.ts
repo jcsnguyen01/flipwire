@@ -3,6 +3,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH, RETRY_DELAY_MS } from '../config';
 import { MuteButton } from '../objects/MuteButton';
 import { setupCamera, textStyle } from '../utils/display';
 import { sfx } from '../utils/sfx';
+import { shareScore, type ShareResult } from '../utils/share';
 
 // What the game scene hands us when you crash.
 export interface GameOverData {
@@ -55,19 +56,76 @@ export class GameOverScene extends Phaser.Scene {
     // Sound on/off, bottom right (same spot as on the start screen).
     const mute = new MuteButton(this, GAME_WIDTH - 40, GAME_HEIGHT - 40);
     this.retrying = false;
+    this.sharing = false;
+
+    // Share button, just under the card. Hidden until taps are allowed.
+    const share = this.makeShareButton(cx, cy + 192, data);
 
     // Wait a moment before accepting taps, then show and pulse the prompt.
     this.time.delayedCall(RETRY_DELAY_MS, () => {
       prompt.setAlpha(1);
       this.tweens.add({ targets: prompt, alpha: 0.35, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      share.button.setVisible(true);
+      share.hitArea.setInteractive({ useHandCursor: true });
+      // A tap anywhere retries, except on the mute or share buttons.
       this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-        if (!mute.wasTapped(over)) this.retry();
+        if (!mute.wasTapped(over) && !over.includes(share.hitArea)) this.retry();
       });
       this.input.keyboard?.on('keydown-SPACE', () => this.retry());
     });
   }
 
   private retrying = false;
+  private sharing = false;
+
+  // A rounded "SHARE SCORE" button with a share icon (a box with an arrow
+  // coming out of it, like on iPhone). After sharing, its label briefly
+  // says what happened.
+  private makeShareButton(x: number, y: number, data: GameOverData) {
+    const w = 230;
+    const h = 46;
+    const bg = this.add.graphics();
+    const drawBg = (pressed: boolean) => {
+      bg.clear();
+      bg.fillStyle(pressed ? 0x2a2f63 : COLORS.platformFill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+      bg.lineStyle(2, COLORS.player, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    };
+    drawBg(false);
+
+    const icon = this.add.graphics({ x: -78, y: 1 });
+    icon.lineStyle(2.5, COLORS.player, 1);
+    icon.strokeRect(-7, -4, 14, 12); // the box
+    icon.lineBetween(0, -12, 0, 3); // the arrow's line
+    icon.lineBetween(-4, -8, 0, -12); // arrow head, left
+    icon.lineBetween(4, -8, 0, -12); // arrow head, right
+
+    const label = this.add.text(12, 0, 'SHARE SCORE', textStyle(18, COLORS.textAccent, true)).setOrigin(0.5).setLetterSpacing(2);
+    const button = this.add.container(x, y, [bg, icon, label]).setVisible(false);
+
+    // The invisible tap target (made interactive once taps are allowed).
+    const hitArea = this.add.zone(x, y, w + 20, h + 20);
+    hitArea.on('pointerdown', () => drawBg(true));
+    hitArea.on('pointerout', () => drawBg(false));
+    // Share on pointerUP: phones only allow opening the share menu right
+    // after a complete tap (see utils/share.ts).
+    hitArea.on('pointerup', async () => {
+      drawBg(false);
+      if (this.sharing) return;
+      this.sharing = true;
+      const result = await shareScore(data.score, data.isNewBest);
+      this.sharing = false;
+      const messages: Record<ShareResult, string> = {
+        shared: 'SHARED!',
+        copied: 'LINK COPIED!',
+        cancelled: 'SHARE SCORE',
+        failed: "COULDN'T SHARE",
+      };
+      if (!label.active) return; // the screen closed meanwhile
+      label.setText(messages[result]);
+      if (result !== 'cancelled') this.time.delayedCall(1800, () => label.active && label.setText('SHARE SCORE'));
+    });
+    return { button, hitArea };
+  }
 
   private retry(): void {
     if (this.retrying) return; // ignore extra taps while switching screens

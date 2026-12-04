@@ -30,6 +30,10 @@ export const COLORS = {
 // The phone's own system font: crisp, familiar, and nothing to download.
 export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
+// The game's public web address. Shared links always point here, even
+// when you're testing on your laptop (a "localhost" link only works for you).
+export const PUBLIC_URL = 'https://jcsnguyen01.github.io/flipwire/';
+
 // After a crash, ignore taps for this long so frantic tapping
 // doesn't skip the game over screen by accident.
 export const RETRY_DELAY_MS = 600;
