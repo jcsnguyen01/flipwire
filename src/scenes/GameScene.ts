@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER, SOUND, SPEED } from '../config';
 import { scoreAt, speedAt } from '../level/difficulty';
+import { motionOffset, type Motion } from '../level/LevelGenerator';
 import { Random } from '../level/Random';
 import { Player } from '../objects/Player';
 import { PlatformSpawner } from '../objects/Platforms';
@@ -211,6 +212,7 @@ export class GameScene extends Phaser.Scene {
       this.scoreText.setText(String(this.score));
     }
     this.background.tilePositionX = cam.scrollX * 0.3;
+    this.moveMovingPlatforms(cam.scrollX);
 
     this.player.run(this.speed, cam.scrollX + PLAYER.x);
     this.player.update();
@@ -223,6 +225,31 @@ export class GameScene extends Phaser.Scene {
     const fellOff = this.player.y > GAME_HEIGHT + margin || this.player.y < -margin;
     const pushedOff = this.player.x < cam.scrollX - margin / 2;
     if (fellOff || pushedOff) this.die();
+  }
+
+  // Slide each moving platform to its height for this scroll position.
+  // If the runner is standing on one, it moves with it (like standing in a
+  // lift), instead of floating off when it goes down.
+  private moveMovingPlatforms(cameraX: number): void {
+    const p = this.player;
+    const body = p.body as Phaser.Physics.Arcade.Body; // measure the physics box, not the drawing
+    for (const rect of this.spawner.moving) {
+      const motion = rect.getData('motion') as Motion;
+      const newY = (rect.getData('baseY') as number) + motionOffset(motion, cameraX) + rect.height / 2; // rectangles use their center
+      const dy = newY - rect.y;
+      if (dy === 0) continue;
+
+      // Is the runner standing on it right now (touching its surface, between its ends)?
+      const left = rect.x - rect.width / 2;
+      const top = rect.y - rect.height / 2;
+      const bottom = rect.y + rect.height / 2;
+      const surfaceGap = p.direction === 1 ? Math.abs(body.bottom - top) : Math.abs(body.top - bottom);
+      const standingOnIt = body.right > left && body.left < left + rect.width && surfaceGap < 3;
+
+      rect.y = newY;
+      (rect.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject(); // move its solid box too
+      if (standingOnIt) p.y += dy;
+    }
   }
 
   private handleTap(): void {

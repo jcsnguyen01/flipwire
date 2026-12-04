@@ -7,6 +7,8 @@ import { LevelGenerator, type PlatformData } from '../level/LevelGenerator';
 // (WHERE platforms go is decided in level/LevelGenerator.ts.)
 export class PlatformSpawner {
   private level: LevelGenerator;
+  // Moving platforms currently in the world (GameScene moves them each frame).
+  moving: Phaser.GameObjects.Rectangle[] = [];
 
   constructor(
     private scene: Phaser.Scene,
@@ -39,6 +41,7 @@ export class PlatformSpawner {
         obj.destroy();
       }
     }
+    this.moving = this.moving.filter((r) => r.active); // forget destroyed ones
   }
 
   private addPlatform(p: PlatformData): void {
@@ -53,6 +56,12 @@ export class PlatformSpawner {
     // Keep the designer's notes on the rectangle (useful for debugging/testing).
     rect.setData({ kind: p.kind, flipWindow: p.flipWindow });
     if (isWall) rect.setData('decor', this.drawWallDecor(p));
+    if (p.motion) {
+      // Remember its middle position; GameScene slides it from there.
+      rect.setData({ motion: p.motion, baseY: p.y });
+      rect.setData('decor', this.drawRails(p));
+      this.moving.push(rect);
+    }
     this.group.add(rect); // adding to a static group makes it solid
   }
 
@@ -79,6 +88,22 @@ export class PlatformSpawner {
     g.lineStyle(2, COLORS.danger, 1);
     g.lineBetween(p.x, surfaceY, p.x + p.width, surfaceY);
     zone.setData('decor', g);
+  }
+
+  // Faint guide rails at both ends of a moving platform, as tall as the
+  // distance it travels, so you can see it moves and how far.
+  private drawRails(p: PlatformData): Phaser.GameObjects.Graphics {
+    const a = p.motion!.amplitude;
+    const top = p.y - a;
+    const bottom = p.y + p.height + a;
+    const g = this.scene.add.graphics().setDepth(-2); // behind the platforms
+    for (const x of [p.x + 10, p.x + p.width - 10]) {
+      g.lineStyle(3, COLORS.movingRail, 0.45).lineBetween(x, top, x, bottom);
+      g.lineStyle(3, COLORS.movingRail, 0.9); // small caps at each end
+      g.lineBetween(x - 7, top, x + 7, top);
+      g.lineBetween(x - 7, bottom, x + 7, bottom);
+    }
+    return g;
   }
 
   // Warning stripes and a bright front face, drawn on top of a wall.

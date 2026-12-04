@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIDDLE, OBSTACLES, SCORE, SPEED, SPIKES } from '../config';
+import { MIDDLE, MOVING, OBSTACLES, SCORE, SPEED, SPIKES } from '../config';
 import { difficultyAt, speedAt } from './difficulty';
 import { LevelGenerator, type PlatformData } from './LevelGenerator';
 import { simulateRun, type FlipTiming } from './simulate';
@@ -141,6 +141,60 @@ describe('three-row sections (the middle row)', () => {
     expect(middleHops.length).toBeGreaterThan(300);
     expect(Math.max(...middleHops.map((h) => h.travel))).toBeLessThanOrEqual(Math.min(...normalHops.map((h) => h.travel)));
     expect(average(middleHops)).toBeLessThan(average(normalHops) * 0.6);
+  });
+});
+
+describe('moving platforms', () => {
+  // Group each level's pieces into stretches: a stretch ends with the slab
+  // that has the flip window, followed by its wall/spikes.
+  const levels = Array.from({ length: 50 }, (_, i) => new LevelGenerator(i + 1).generateUpTo(DISTANCE));
+  const all = levels.flat();
+  const movers = all.filter((p) => p.motion);
+  const surfaceOf = (p: PlatformData) => (p.lane === 'bottom' ? p.y : p.y + p.height);
+
+  it('adds moving platforms', () => {
+    expect(movers.length).toBeGreaterThan(150);
+  });
+
+  it('keeps them away until their starting score', () => {
+    const earliest = Math.min(...movers.map((p) => p.x));
+    expect(earliest / SCORE.pixelsPerPoint).toBeGreaterThan(MOVING.fromScore);
+  });
+
+  it('only moves floor and ceiling platforms, and keeps them on screen', () => {
+    for (const p of movers) {
+      expect(p.row).not.toBe('middle');
+      expect(p.kind).toBe('platform');
+      const s = surfaceOf(p);
+      const [min, max] = p.row === 'floor' ? [MOVING.floorMin, MOVING.floorMax] : [MOVING.ceilingMin, MOVING.ceilingMax];
+      expect(s - p.motion!.amplitude).toBeGreaterThanOrEqual(min - 0.001);
+      expect(s + p.motion!.amplitude).toBeLessThanOrEqual(max + 0.001);
+    }
+  });
+
+  it('never moves faster than the speed limit', () => {
+    for (const p of movers) {
+      const m = p.motion!;
+      // Fastest vertical speed = amplitude x (how fast the wave goes round) x scroll speed.
+      const fastest = ((m.amplitude * 2 * Math.PI) / m.wavelength) * speedAt(p.x);
+      expect(fastest).toBeLessThan(MOVING.maxSpeed * 1.05); // the scroll speeds up a little within a stretch
+    }
+  });
+
+  it('never carries walls or spikes, and never sits next to the middle row', () => {
+    for (const level of levels) {
+      level.forEach((p, i) => {
+        if (!p.motion) return;
+        const after = level[i + 1];
+        if (after && after.x >= p.x + p.width - 1) expect(after.kind).toBe('platform'); // nothing stuck on its end
+        expect(level.some((q) => q.kind === 'spikes' && q.x >= p.x && q.x < p.x + p.width && q.lane === p.lane)).toBe(false);
+      });
+      const slabs = level.filter((p) => p.flipWindow);
+      for (let i = 0; i < slabs.length - 1; i++) {
+        if (slabs[i].motion) expect(slabs[i + 1].row).not.toBe('middle');
+        if (slabs[i + 1].motion) expect(slabs[i].row).not.toBe('middle');
+      }
+    }
   });
 });
 

@@ -19,6 +19,7 @@ export const COLORS = {
   wallEdge: 0xa78bfa, // ...with violet edges and stripes, so they read as "obstacle"
   wallFace: 0xe4dbff, // pale violet for the side you'd run into
   middleEdge: 0x7dffc4, // mint outline for middle-row platforms (still a "safe" cool color)
+  movingRail: 0x5ee7ff, // faint guide rails showing how far a moving platform travels
   player: 0xffd166, // warm yellow, stands out against the cool blues
   playerVisor: 0x0e1024, // dark stripe showing which way the runner faces
   danger: 0xff5c7a, // pink-red used when you crash
@@ -154,6 +155,24 @@ export const MIDDLE = {
   takeChance: 0.7, // inside a section, how often the next stretch uses the middle row (when it can)
   surfaceMin: 250, // highest a middle platform's running surface can be
   surfaceMax: 290, // lowest
+};
+
+// MOVING PLATFORMS: floor or ceiling platforms that glide up and down.
+// Their height depends on how far the screen has scrolled (not on the
+// clock), so the level designer always knows exactly where one will be
+// when you reach it, and every level stays provably beatable.
+// They never carry walls or spikes, and never appear in three-row sections.
+export const MOVING = {
+  fromScore: 450, // none before this score
+  chanceEasy: 0.15, // chance a floor/ceiling stretch moves
+  chanceHard: 0.3,
+  amplitudeMin: 20, // how far it travels up AND down from its middle position (pixels)
+  amplitudeMax: 45,
+  maxSpeed: 90, // fastest it ever moves (pixels per second), so it's easy to stay on
+  floorMin: 370, // moving floor platforms stay between these surface heights...
+  floorMax: 490,
+  ceilingMin: 50, // ...and moving ceiling platforms between these
+  ceilingMax: 170,
 };
 
 export const SOUND = {
