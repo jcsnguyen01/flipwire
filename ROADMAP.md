@@ -21,8 +21,8 @@ steps that can be built and tested one at a time, like the MVP was.
 
 ---
 
-## Before Phase 2: a safety net 🔜
-- ⬜ **Set up Git (version control).** It saves a snapshot of the project
+## Before Phase 2: a safety net
+- ✅ **Set up Git (version control).** It saves a snapshot of the project
   after each step, so if a new feature breaks something we can see exactly
   what changed and roll back. Strongly recommended before big changes
   like Phase 2. Takes a couple of minutes.
