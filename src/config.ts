@@ -269,6 +269,24 @@ export const CRUMBLE = {
   lookSafeSec: 0.35, // how far the platform carries on past the window (it falls before you get there)
 };
 
+// TUNNELS: for a few stretches in a row, the floor and ceiling close in.
+// The gap is tight, so each flip is short, and the platforms come quickly:
+// flip, flip, flip. (Not during a three-row section, and no lifts, gates,
+// crumbling platforms or no-flip zones inside: one challenge at a time.)
+export const TUNNEL = {
+  fromScore: 500,
+  chanceEasy: 0.08, // chance, at each stretch, that a tunnel begins
+  chanceHard: 0.14,
+  stretchesMin: 5, // how many stretches it lasts
+  stretchesMax: 9,
+  bottomSurfaceMin: 305, // the floor's surface, raised up...
+  bottomSurfaceMax: 325,
+  topSurfaceMin: 205, // ...and the ceiling's, lowered down
+  topSurfaceMax: 225,
+  runMinSec: 0.12, // shorter calm stretches than usual: the flips come quickly
+  runMaxSec: 0.3,
+};
+
 // NO-FLIP ZONES: a frosted band where flipping is locked. It covers the
 // last part of a stretch, before the end hazard (a gap, wall or spikes),
 // so you must flip BEFORE you enter: once inside, you're committed.

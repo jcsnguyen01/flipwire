@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRUMBLE, GAME_HEIGHT, GATES, LIFTS, MIDDLE, NOFLIP, OBSTACLES, PLAYER, SCORE, SPEED, SPIKES } from '../config';
+import { CRUMBLE, GAME_HEIGHT, GATES, LIFTS, MIDDLE, NOFLIP, OBSTACLES, PLAYER, SCORE, SPEED, SPIKES, TUNNEL } from '../config';
 import { difficultyAt, speedAt } from './difficulty';
 import { LevelGenerator, type PlatformData } from './LevelGenerator';
 import { simulateRun, type FlipTiming } from './simulate';
@@ -103,6 +103,72 @@ describe('spikes', () => {
   });
 });
 
+describe('tunnels', () => {
+  const levels = Array.from({ length: 50 }, (_, i) => new LevelGenerator(i + 1).generateUpTo(DISTANCE));
+  const surfaceOf = (p: PlatformData) => (p.lane === 'bottom' ? p.y : p.y + p.height);
+  // Each level's stretches, in order (the slab with the flip window ends a stretch).
+  const stretches = levels.map((level) => level.filter((p) => p.flipWindow));
+  const tight = stretches.flat().filter((p) => p.tight);
+
+  it('adds plenty of tunnel stretches', () => {
+    expect(tight.length).toBeGreaterThan(300);
+  });
+
+  it('keeps tunnels away until their starting score', () => {
+    expect(Math.min(...tight.map((p) => p.x)) / SCORE.pixelsPerPoint).toBeGreaterThan(TUNNEL.fromScore);
+  });
+
+  it('closes floor and ceiling in: every flip inside a tunnel is short', () => {
+    for (const list of stretches) {
+      for (let i = 0; i < list.length - 1; i++) {
+        if (!list[i].tight || !list[i + 1].tight) continue;
+        const travel = Math.abs(surfaceOf(list[i]) - surfaceOf(list[i + 1]));
+        expect(travel).toBeGreaterThanOrEqual(TUNNEL.bottomSurfaceMin - TUNNEL.topSurfaceMax);
+        expect(travel).toBeLessThanOrEqual(TUNNEL.bottomSurfaceMax - TUNNEL.topSurfaceMin);
+      }
+    }
+  });
+
+  it('makes the flips come quicker than usual', () => {
+    // Distance between one flip window and the next, in seconds of running.
+    const gaps = (wantTight: boolean) =>
+      stretches.flatMap((list) =>
+        list.slice(1).flatMap((p, i) =>
+          !!p.tight === wantTight && !!list[i].tight === wantTight ? [(p.flipWindow!.from - list[i].flipWindow!.from) / speedAt(p.x - PLAYER.x)] : [],
+        ),
+      );
+    const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    expect(average(gaps(true))).toBeLessThan(average(gaps(false)) * 0.75);
+  });
+
+  it('keeps tunnels plain: no middle row, lifts, gates, crumbling platforms or no-flip zones', () => {
+    for (const level of levels) {
+      for (const p of level.filter((q) => q.tight)) {
+        expect(p.row).not.toBe('middle');
+        expect(p.motion).toBeUndefined();
+        expect(p.crumbleSec).toBeUndefined();
+        if (p.flipWindow) {
+          expect(p.flipWindow.lockedFrom).toBeUndefined();
+          const w = p.flipWindow;
+          expect(level.some((g) => g.kind === 'gate' && g.x >= w.from && g.x <= w.to)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('never puts a middle-row platform right after a tunnel (it would sit inside the narrow gap)', () => {
+    let tunnelEnds = 0;
+    for (const list of stretches) {
+      for (let i = 0; i < list.length - 1; i++) {
+        if (!list[i].tight || list[i + 1].tight) continue;
+        tunnelEnds++;
+        expect(list[i + 1].row).not.toBe('middle');
+      }
+    }
+    expect(tunnelEnds).toBeGreaterThan(30); // (checked plenty of tunnel exits)
+  });
+});
+
 describe('crumbling platforms', () => {
   const levels = Array.from({ length: 50 }, (_, i) => new LevelGenerator(i + 1).generateUpTo(DISTANCE));
   const crumbling = levels.flat().filter((p) => p.crumbleSec);
@@ -200,7 +266,7 @@ describe('no-flip zones', () => {
 describe('three-row sections (the middle row)', () => {
   // Every flip, as [row you leave, row you land on, how far you travel up/down].
   const surfaceOf = (p: PlatformData) => (p.lane === 'bottom' ? p.y : p.y + p.height);
-  const hops: { from: string; to: string; travel: number }[] = [];
+  const hops: { from: string; to: string; travel: number; tight: boolean }[] = [];
   const middles: PlatformData[] = [];
   for (let seed = 1; seed <= 50; seed++) {
     const slabs = new LevelGenerator(seed).generateUpTo(DISTANCE).filter((p) => p.kind === 'platform');
@@ -211,7 +277,7 @@ describe('three-row sections (the middle row)', () => {
       if (!slabs[i].flipWindow) continue;
       const a = slabs[i];
       const b = slabs[i + 1];
-      hops.push({ from: a.row, to: b.row, travel: Math.abs(surfaceOf(a) - surfaceOf(b)) });
+      hops.push({ from: a.row, to: b.row, travel: Math.abs(surfaceOf(a) - surfaceOf(b)), tight: !!(a.tight || b.tight) });
     }
   }
 
@@ -230,7 +296,7 @@ describe('three-row sections (the middle row)', () => {
 
   it('middle-row jumps are smaller than normal floor-to-ceiling jumps', () => {
     const middleHops = hops.filter((h) => h.from === 'middle' || h.to === 'middle');
-    const normalHops = hops.filter((h) => h.from !== 'middle' && h.to !== 'middle');
+    const normalHops = hops.filter((h) => h.from !== 'middle' && h.to !== 'middle' && !h.tight); // (tunnels are tighter on purpose)
     const average = (list: typeof hops) => list.reduce((sum, h) => sum + h.travel, 0) / list.length;
     expect(middleHops.length).toBeGreaterThan(300);
     expect(Math.max(...middleHops.map((h) => h.travel))).toBeLessThanOrEqual(Math.min(...normalHops.map((h) => h.travel)));

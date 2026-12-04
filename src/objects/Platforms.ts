@@ -46,6 +46,7 @@ export class PlatformSpawner {
       const obj = child as Phaser.GameObjects.Rectangle | Phaser.GameObjects.Zone;
       if (obj.x + obj.width / 2 < leftEdgeX - 50) {
         (obj.getData('decor') as Phaser.GameObjects.Graphics | undefined)?.destroy(); // stripes, spikes or rails
+        (obj.getData('fill') as Phaser.GameObjects.Graphics | undefined)?.destroy(); // a tunnel's wall
         const skin = obj.getData('skin') as Phaser.GameObjects.Graphics | undefined; // a gate's drawing
         if (skin) this.scene.tweens.killTweensOf(skin);
         skin?.destroy();
@@ -80,6 +81,7 @@ export class PlatformSpawner {
     // Keep the designer's notes on the rectangle (useful for debugging/testing).
     rect.setData({ kind: p.kind, flipWindow: p.flipWindow, lane: p.lane });
     if (isWall) rect.setData('decor', this.drawWallDecor(p));
+    if (p.tight && !isWall) rect.setData('fill', this.drawTunnelWall(p, t.platformFill, edge));
     if (p.crumbleSec) {
       rect.setStrokeStyle(2, edge, 0.6); // a slightly faded edge...
       rect.setData({ crumbleSec: p.crumbleSec, homeX: rect.x });
@@ -185,6 +187,19 @@ export class PlatformSpawner {
       g.lineBetween(x - 7, top, x + 7, top);
       g.lineBetween(x - 7, bottom, x + 7, bottom);
     }
+    return g;
+  }
+
+  // A TUNNEL's wall: the platform's back side is filled in all the way to
+  // the edge of the screen, with faint lines like stacked blocks, so the
+  // floor and ceiling look like they've closed in around you.
+  private drawTunnelWall(p: PlatformData, fill: number, lines: number): Phaser.GameObjects.Graphics {
+    const top = p.lane === 'bottom' ? p.y + p.height : 0;
+    const bottom = p.lane === 'bottom' ? GAME_HEIGHT : p.y;
+    const g = this.scene.add.graphics().setDepth(-1); // behind the platform's own outline
+    g.fillStyle(fill, 0.95).fillRect(p.x, top, p.width, bottom - top);
+    g.lineStyle(2, lines, 0.12);
+    for (let y = top + 22; y < bottom; y += 22) g.lineBetween(p.x, y, p.x + p.width, y);
     return g;
   }
 

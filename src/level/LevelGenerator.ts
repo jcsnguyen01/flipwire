@@ -1,4 +1,4 @@
-import { CRUMBLE, GAME_HEIGHT, GATES, GEN, LANES, LIFTS, MIDDLE, MIN_SAFE_SEC, NOFLIP, OBSTACLES, PLATFORM, PLAYER, SPEED, SPIKES } from '../config';
+import { CRUMBLE, GAME_HEIGHT, GATES, GEN, LANES, LIFTS, MIDDLE, MIN_SAFE_SEC, NOFLIP, OBSTACLES, PLATFORM, PLAYER, SPEED, SPIKES, TUNNEL } from '../config';
 import { difficultyAt, lerp, scoreAt, speedAt } from './difficulty';
 import { flip, motionOffset, movePieces, STEP, stepRunner, toPiece, type Motion, type Piece, type Runner } from './physics';
 import { Random } from './Random';
@@ -90,6 +90,7 @@ export interface PlatformData {
   flipWindow?: FlipWindow; // on the last platform of a stretch
   motion?: Motion;
   crumbleSec?: number; // a crumbling platform: falls this many seconds after you first land on it
+  tight?: boolean; // part of a tunnel (the game draws the tunnel's walls)
 }
 
 // The next stretch's planned lift (turned into a Motion once we know its speed).
@@ -112,6 +113,8 @@ export class LevelGenerator {
   private lastEnd = 0; // x where the newest stretch ends
   private lastLane: Lane = 'bottom';
   private nextRow: Row = 'ceiling'; // planned row of the next stretch
+  private nextTight = false; // is the next stretch in a tunnel?
+  private tunnelLeft = 0; // stretches left in the current tunnel
   private nextSurface = 0; // planned starting surface y (a lift's middle position)
   private nextLift: LiftPlan | null = null; // is the next stretch a lift?
   private sectionLeft = 0; // stretches left in the current three-row section
@@ -155,6 +158,7 @@ export class LevelGenerator {
     const rng = this.rng;
     const lane: Lane = this.lastLane === 'bottom' ? 'top' : 'bottom';
     const row = this.nextRow; // planned last time
+    const tight = this.nextTight; // in a tunnel?
     const startSurface = this.nextSurface; // for a lift: its middle position
     const liftPlan = this.nextLift;
     const amp = liftPlan ? liftPlan.amplitude : 0;
@@ -170,7 +174,7 @@ export class LevelGenerator {
     const score = scoreAt(distance);
 
     // Plan the stretch AFTER this one now, so we know how far apart they are.
-    this.planNext(lane, row, distance, !!liftPlan);
+    this.planNext(lane, row, distance, !!liftPlan, tight);
     const nextAmp = this.nextLift ? this.nextLift.amplitude : 0;
 
     // How far the runner travels when flipping INTO this stretch (the
@@ -187,16 +191,16 @@ export class LevelGenerator {
     // and ceiling platforms (no lifts or middle row on either side).
     const gateRoll = rng.next();
     const gateWhere = rng.next();
-    const plainNext = !this.nextLift && this.nextRow !== 'middle';
+    const plainNext = !this.nextLift && this.nextRow !== 'middle' && !this.nextTight;
     const wantGate =
-      !liftPlan && row !== 'middle' && plainNext &&
+      !liftPlan && row !== 'middle' && !tight && plainNext &&
       score >= GATES.fromScore && gateRoll < lerp(GATES.chanceEasy, GATES.chanceHard, hard);
 
     // Maybe a CRUMBLING platform (not with lifts or gates: one challenge at a time).
     const crumbleRoll = rng.next();
     const crumbleDelayRoll = rng.next();
     const wantCrumble =
-      !liftPlan && !wantGate && !this.nextLift &&
+      !liftPlan && !wantGate && !tight && !this.nextLift &&
       score >= CRUMBLE.fromScore && crumbleRoll < lerp(CRUMBLE.chanceEasy, CRUMBLE.chanceHard, hard);
 
     // 1. Pick the end hazard first, because it changes where the window must end.
@@ -226,7 +230,11 @@ export class LevelGenerator {
     //    Windows with a gate, or leading onto a lift, are longer: the moving
     //    thing blocks part of them.
     const air = flightDistance(speed, travelIn); // the biggest possible jump into this stretch
-    const calm = rng.range(GEN.runMinSec, lerp(GEN.runMaxSec, GEN.runMaxSecHard, hard)) * speed;
+    const calmRoll = rng.next();
+    const calm =
+      (tight
+        ? lerp(TUNNEL.runMinSec, TUNNEL.runMaxSec, calmRoll) // in a tunnel: quick flips
+        : lerp(GEN.runMinSec, lerp(GEN.runMaxSec, GEN.runMaxSecHard, hard), calmRoll)) * speed;
     const windowRoll = rng.next();
     let windowSec = wantGate
       ? lerp(GATES.windowMinSec, GATES.windowMaxSec, windowRoll)
@@ -240,7 +248,7 @@ export class LevelGenerator {
     const zoneRoll = rng.next();
     const zoneLengthRoll = rng.next();
     const wantZone =
-      !liftPlan && !wantGate && !wantCrumble && !this.nextLift &&
+      !liftPlan && !wantGate && !wantCrumble && !tight && !this.nextLift &&
       score >= NOFLIP.fromScore && zoneRoll < lerp(NOFLIP.chanceEasy, NOFLIP.chanceHard, hard);
     const zoneMax = lerp(NOFLIP.lengthMaxSecEasy, NOFLIP.lengthMaxSecHard, hard); // zones grow as it gets harder
     const zoneLength = wantZone ? lerp(NOFLIP.lengthMinSec, zoneMax, zoneLengthRoll) * speed : 0;
@@ -304,7 +312,7 @@ export class LevelGenerator {
     // "Down" means away from where you're standing: further down on the
     // floor, further up on the ceiling. Only if it stays within the lane.
     const lowered = lane === 'bottom' ? surface + drop : surface - drop;
-    const [bandMin, bandMax] = rowBand(row);
+    const [bandMin, bandMax] = rowBand(row, tight);
     const fitsInLane = lane === 'bottom' ? lowered <= bandMax : lowered >= bandMin;
     const wantStep = rng.next() < stepChance;
     const stepX = rng.range(calmFrom, calmTo);
@@ -315,7 +323,7 @@ export class LevelGenerator {
     const slabEnd = end + spikeLength;
 
     let lastSlab: PlatformData;
-    if (wantStep && fitsInLane && !liftPlan && !crumbleSec && calmTo - calmFrom > 40) {
+    if (wantStep && fitsInLane && !liftPlan && !crumbleSec && !tight && calmTo - calmFrom > 40) {
       pieces.push(this.slab(lane, row, start, stepX - start, surface));
       surface = lowered;
       lastSlab = this.slab(lane, row, stepX, slabEnd - stepX, surface, flipWindow);
@@ -323,6 +331,10 @@ export class LevelGenerator {
       lastSlab = this.slab(lane, row, start, slabEnd - start, surface, flipWindow);
     }
     if (crumbleSec) lastSlab.crumbleSec = crumbleSec;
+    if (tight) {
+      lastSlab.tight = true;
+      for (const p of pieces) p.tight = true;
+    }
     pieces.push(lastSlab);
 
     // 4. The end hazard itself, and the no-flip zone leading up to it.
@@ -552,7 +564,7 @@ export class LevelGenerator {
 
   // Decide which row the NEXT stretch uses, where its surface starts and
   // whether it's a lift. `lane`/`row`/`lift` describe the stretch before it.
-  private planNext(lane: Lane, row: Row, distance: number, lift: boolean): void {
+  private planNext(lane: Lane, row: Row, distance: number, lift: boolean, tight = false): void {
     const rng = this.rng;
     const nextLane: Lane = lane === 'bottom' ? 'top' : 'bottom';
     const sectionRoll = rng.next();
@@ -561,6 +573,28 @@ export class LevelGenerator {
     const liftRoll = rng.next();
     const ampRoll = rng.next();
     const phaseRoll = rng.next();
+    const tunnelRoll = rng.next();
+    const tunnelLengthRoll = rng.next();
+
+    // Maybe start a TUNNEL (not during a three-row section, or next to a lift).
+    const tunnelChance = lerp(TUNNEL.chanceEasy, TUNNEL.chanceHard, difficultyAt(distance));
+    if (
+      this.tunnelLeft === 0 && this.sectionLeft === 0 && row !== 'middle' && !lift &&
+      scoreAt(distance) >= TUNNEL.fromScore && tunnelRoll < tunnelChance
+    ) {
+      this.tunnelLeft = Math.round(lerp(TUNNEL.stretchesMin, TUNNEL.stretchesMax, tunnelLengthRoll));
+    }
+    if (this.tunnelLeft > 0) {
+      // In a tunnel: floor or ceiling only, from the tight bands.
+      this.tunnelLeft--;
+      const next: Row = nextLane === 'bottom' ? 'floor' : 'ceiling';
+      this.nextRow = next;
+      this.nextTight = true;
+      this.nextSurface = rng.range(...rowBand(next, true));
+      this.nextLift = null;
+      return;
+    }
+    this.nextTight = false;
 
     // Maybe start a three-row section (more often as it gets harder).
     const chance = lerp(MIDDLE.sectionChanceEasy, MIDDLE.sectionChanceHard, difficultyAt(distance));
@@ -569,11 +603,12 @@ export class LevelGenerator {
     }
 
     // Normally: the floor or the ceiling. In a section: usually the middle,
-    // but never twice in a row (two middle platforms can't stack).
+    // but never twice in a row (two middle platforms can't stack), and never
+    // straight after a tunnel (it would sit inside the tunnel's narrow gap).
     let next: Row = nextLane === 'bottom' ? 'floor' : 'ceiling';
     if (this.sectionLeft > 0) {
       this.sectionLeft--;
-      if (row !== 'middle' && !lift && middleRoll < MIDDLE.takeChance) next = 'middle';
+      if (row !== 'middle' && !lift && !tight && middleRoll < MIDDLE.takeChance) next = 'middle';
     }
     this.nextRow = next;
 
@@ -646,7 +681,10 @@ function nearest(a: Range, b: Range): number {
 }
 
 // The range of surface heights for each row: [highest, lowest].
-function rowBand(row: Row): [number, number] {
+// The range of surface heights for a row (`tight` = inside a tunnel).
+function rowBand(row: Row, tight = false): [number, number] {
+  if (tight && row === 'floor') return [TUNNEL.bottomSurfaceMin, TUNNEL.bottomSurfaceMax];
+  if (tight && row === 'ceiling') return [TUNNEL.topSurfaceMin, TUNNEL.topSurfaceMax];
   if (row === 'floor') return [LANES.bottomSurfaceMin, LANES.bottomSurfaceMax];
   if (row === 'ceiling') return [LANES.topSurfaceMin, LANES.topSurfaceMax];
   return [MIDDLE.surfaceMin, MIDDLE.surfaceMax];

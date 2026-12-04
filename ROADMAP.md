@@ -20,7 +20,7 @@ you can pull any idea forward.
 - **Variety:** difficulty that rises with score, seeded levels, steps down,
   walls (from 150 pts), three-row middle sections (from 200), spikes (from 300),
   swinging lifts over spike pits (from 450), moving gates (from 600),
-  no-flip zones (from 350), four world themes (a new one every 500 pts)
+  no-flip zones (from 350), crumbling platforms (from 250), tunnels (from 500), four world themes (a new one every 500 pts)
 - **Online:** public on GitHub, auto-deploys to GitHub Pages after tests pass
 - **Friendlier:** link preview + icons, Share your score, Pause
 
@@ -49,9 +49,9 @@ new people are trying the game.
 | ⏸️ | **Tune the difficulty curve** | M | Play-test with friends, then adjust when each obstacle starts and how fast it ramps. |
 | ⏸️ | **Near-miss bonus** | S | Extra points and a sound for flipping at the last possible moment. Rewards skill and risk. |
 | ✅ | **Lifts and gates** (lifts from 450 pts, gates from 600) | M | Lifts swing big, out of reach and down into spike pits; gates sweep across your flip. The level designer test-flies every flip so each one stays fair. |
-| 💡 | **Crumbling platforms** | M | They fall a moment after you land, so you can't wait around. |
+| ✅ | **Crumbling platforms** (from 250 pts) | M | Cracked platforms shake and fall about a second after you land, so you can't wait around. |
 | ✅ | **No-flip zones** (from 350 pts) | S | A frosted band with padlocks where flipping is locked. It sits before the danger at the end of your platform, so you must flip before you enter. |
-| 💡 | **Tunnels** | M | Floor and ceiling close in, leaving a tight gap. Quick, precise flips. |
+| ✅ | **Tunnels** (from 500 pts) | M | Floor and ceiling close in, leaving a tight gap. Quick, precise flips back and forth. |
 | ✅ | **World themes** | M | Every 500 points the world changes: Night → Neon → Sunset → Deep Sea, then round again. You see the new colors coming; danger stays pink. |
 | ✅ | **Music that speeds up** | M | A code-made beat: its tempo follows your speed (96 → 140 BPM), hi-hats and a sparkly melody join as you speed up, and each world has its own chords. |
 | 💡 | **New background look** | M | Redesign the background (beyond the dots), e.g. layered scenery per world. Ideas to be decided. |
