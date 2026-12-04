@@ -1,118 +1,113 @@
-# Flipwire Roadmap
+# Flipwire Product Roadmap
 
-A plan for what to build next, in order. Each phase is split into small
-steps that can be built and tested one at a time, like the MVP was.
+Flipwire is live at **https://jcsnguyen01.github.io/flipwire/** and friends
+are playing it. This roadmap groups ideas into phases by **goal**: each phase
+answers one question about the game. Phases are in a suggested order, but
+you can pull any idea forward.
 
-**Legend:** ✅ done · 🔜 next · ⬜ planned · 💡 idea (not committed yet)
-
----
-
-## Phase 0: MVP ✅
-- ✅ Runner with gravity flip on tap / Space
-- ✅ Procedural platforms that are always beatable
-- ✅ Speed that ramps up over about a minute
-- ✅ Score + high score saved on the device
-- ✅ Start screen, game over screen, tap to retry
-- ✅ Polish: sharp on phones, trail, dust, crash burst, "turn your phone" screen
-
-## Phase 1: Sound ✅
-- ✅ Sounds generated with code (no audio files): flip, land, crash, start, every-100 "ding", new best
-- ✅ Mute button (start + game over screens) and the **M** key; the setting is remembered
+**Legend:** ✅ done · 🔜 suggested next · ⬜ planned · 💡 idea
+**Size:** **S** = one short session · **M** = a few small steps · **L** = several sessions
 
 ---
 
-## Before Phase 2: a safety net
-- ✅ **Set up Git (version control).** It saves a snapshot of the project
-  after each step, so if a new feature breaks something we can see exactly
-  what changed and roll back. Strongly recommended before big changes
-  like Phase 2. Takes a couple of minutes.
-- ✅ **Turn the test robot into a saved script.** Run it with `npm test`. Right now I rebuild it
-  each time. Saved, it can play 1,000 generated levels in seconds and
-  prove every new obstacle type is still beatable.
-
-## Phase 2: Variety & difficulty ⬜
-The order matters: the first step is the foundation the others plug into.
-
-1. ✅ **Difficulty level.** One number that rises from 0 to 1 as your score
-   climbs. Everything below reads it: how often obstacles appear, how
-   tight the flip windows are, and the top speed (which can then go past
-   600, re-tested at each new speed).
-2. ✅ **Seeded randomness.** The level generator gets a "seed" (a starting
-   number), so the same seed always builds the same level. Invisible to
-   players, but it's what makes the Daily Challenge and racing friends
-   possible later (Phase 4). Much easier to do now than to retrofit.
-3. ✅ **Steps up and down on the same lane.** A step *down* is a small drop.
-   A step *up* is a **wall**: hit it and you're blocked while the screen
-   keeps scrolling. Flip away in time or get pushed off the left edge.
-4. ✅ **Spikes.** Short rows of spikes on some platforms. Touch them and it's
-   game over. Placed only where they can be avoided, by flipping over them
-   or landing past them.
-5. ⬜ **Speed boost pads** (Mario Kart style). Glowing arrows on a platform:
-   run over one for a short burst of speed, bonus points and a whoosh
-   sound. Optional risk/reward: faster means less time to react. Usually
-   placed on the safer route.
-6. ✅ **Middle lane sections.** (from 200 pts, mint-edged; done before boosts) Every now and then, a third row of platforms
-   appears in the middle. Because gravity flips, you can run on **top** of a
-   middle platform (gravity down) or **underneath** it (gravity up), so
-   flipping from the floor might stop at the middle instead of going all
-   the way up. That creates choices and shortcuts.
-7. ⬜ **Tune the difficulty curve.** Introduce things one at a time
-   (for example: walls from 150 pts, spikes from 300, boosts from 400,
-   middle lane from 600), then mix them as the score climbs.
-
-Each step ends with the robot proving levels are still beatable, plus you
-testing on your phone.
-
-## Phase 3: Make it a real app (Capacitor) ⬜
-1. ⬜ Install Capacitor and create the iOS and Android projects
-2. ⬜ App icon and splash screen (drawn in the same clean style)
-3. ⬜ Lock to landscape, full screen, hide the status bar
-4. ⬜ Native haptics (vibration that works on iPhone too)
-5. ⬜ Native storage for high score and settings (swap in `storage.ts`)
-6. ⬜ Pause automatically when the app goes to the background, plus a pause button
-7. ⬜ Install on your own phone
-
-**What you'll need:**
-- iPhone: **Xcode** (free, Mac App Store, large download) and a free Apple ID
-  to install on your own phone. Publishing on the App Store costs
-  **$99/year** (Apple Developer Program).
-- Android: **Android Studio** (free). Publishing on Google Play is a one-time **$25**.
+## ✅ Done so far
+- **MVP:** tap/Space to flip gravity, always-beatable random levels, rising
+  speed, score + saved best, start and game over screens, polish (trail,
+  dust, crash effects, sharp on phones, "turn your phone" screen)
+- **Sound:** code-generated effects, mute button + **M** key
+- **Safety net:** Git, automated tests (a robot plays 900+ levels to prove
+  they're beatable)
+- **Variety:** difficulty that rises with score, seeded levels, steps down,
+  walls (from 150 pts), three-row middle sections (from 200), spikes (from 300)
+- **Online:** public on GitHub, auto-deploys to GitHub Pages after tests pass
 
 ---
 
-## Phase 4: Playing with other people 💡
-"Multiplayer" can mean very different amounts of work, so here are the
-options from easiest to hardest. Most fun-per-effort is at the top.
+## Phase 1: First impressions 🔜
+*Goal: a friend who opens the link for the first time gets it, enjoys it and
+shares it.* These are mostly small, and they matter most right now because
+new people are trying the game.
 
-| Option | What it is | Needs a server? | Effort |
+| | Idea | Size | Why |
 |---|---|---|---|
-| **Daily Challenge** | Everyone gets the same level each day (same seed). Compare scores with friends. | No (sharing by screenshot/text) | Small |
-| **Ghost race** | Race a see-through replay of your own best run. | No | Medium |
-| **Same-phone 2-player** | Two runners on the same level, one phone: left half of the screen controls player 1, right half player 2. Last one alive wins. | No | Medium |
-| **Online leaderboards** | Global and friends' high scores via Game Center (iPhone) / Google Play Games, or your own small backend. | Yes (or Apple/Google's) | Medium |
-| **Challenge a friend** | Send a link; your friend plays your exact level against your ghost. | Yes (small) | Medium–large |
-| **Live online racing** | Real-time races against strangers or friends. Needs matchmaking, a game server, handling lag and cheating, and ongoing server costs. | Yes (always on) | Large |
+| 🔜 | **Nice link preview** | S | When you text the link, show a picture and "Flipwire: tap to flip gravity" instead of a bare URL. More friends tap it. |
+| 🔜 | **First-run tutorial** | S | Three quick prompts on the first run ("Tap to flip!", "Flip before the wall", "Avoid pink spikes") instead of learning by dying. |
+| 🔜 | **Share your score** | S | A "Share" button on game over: *"I scored 1,234 in Flipwire. Beat me!"* plus the link. Uses the phone's own share menu. |
+| ⬜ | **Pause** | S | A pause button, and auto-pause when you switch apps or get a text. Today a notification can cost you a run. |
+| ⬜ | **"What got you" on game over** | S | Show *Spiked*, *Pushed off* or *Fell*, so a death feels like a lesson, not random. |
+| ⬜ | **Add to Home Screen + works offline** | M | An icon on the phone's home screen, opens full screen and plays without internet (a "PWA"). Almost an app, without the app store. |
+| ⬜ | **Update the deploy tools** | S | Clears the Node.js 20 warning in GitHub Actions. Housekeeping. |
 
-**Suggested path:** Daily Challenge → Ghost race → Leaderboards → Challenge a
-friend. Each one reuses the last (seeds → recorded runs → online scores), so
-nothing is wasted, and you get "playing with friends" early. Live racing is
-best left until the game has players who'd use it.
+## Phase 2: More variety and challenge
+*Goal: runs stay surprising, and good players have something to master.*
+
+| | Idea | Size | Why |
+|---|---|---|---|
+| ⬜ | **Speed boost pads** | M | Mario Kart-style arrows: a burst of speed and bonus points, at the cost of less time to react. |
+| ⬜ | **Tune the difficulty curve** | M | Play-test with friends, then adjust when each obstacle starts and how fast it ramps. |
+| ⬜ | **Near-miss bonus** | S | Extra points and a sound for flipping at the last possible moment. Rewards skill and risk. |
+| 💡 | **Moving platforms** | M | Platforms that slide up and down, so the window is about timing, not just place. |
+| 💡 | **Crumbling platforms** | M | They fall a moment after you land, so you can't wait around. |
+| 💡 | **No-flip zones** | S | A short tinted stretch where gravity is locked. Plan your flip before you enter. |
+| 💡 | **Tunnels** | M | Floor and ceiling close in, leaving a tight gap. Quick, precise flips. |
+| 💡 | **World themes** | M | Colors shift every 1,000 points (night → neon → sunset), so progress *feels* like progress. |
+| 💡 | **Music that speeds up** | M | Generated background beat whose tempo follows your speed. |
+
+## Phase 3: Reasons to come back
+*Goal: players return tomorrow, not just today.*
+
+| | Idea | Size | Why |
+|---|---|---|---|
+| ⬜ | **Daily Challenge** | M | Everyone gets the same level each day (seeds already make this possible). Compare scores with friends. |
+| ⬜ | **Stats screen** | S | Total runs, flips, distance, best streak. People love their own numbers. |
+| 💡 | **Missions** | M | "Flip 50 times in one run", "Reach 500 without touching a middle platform". Small goals beyond high score. |
+| 💡 | **Unlockable looks** | M | Runner colors and trail styles earned at score milestones. |
+| 💡 | **Coins on risky routes** | M | Collect them to spend on looks (never real money). Adds a risk/reward choice. |
+
+## Phase 4: Play with friends
+*Goal: friends compete with each other, not just alongside each other.*
+Ordered from easiest to hardest; each one builds on the one before.
+
+| | Idea | Size | Server? | Why |
+|---|---|---|---|---|
+| ⬜ | **Challenge link** | S–M | No | "Beat my 1,234 on this exact level": the link carries the level's seed and your score. Possible today because of seeds. |
+| ⬜ | **Ghost race** | M | No | Race a see-through replay of your own best run. |
+| 💡 | **Same-phone 2-player** | M | No | Split screen: left half controls player 1, right half player 2. Last one alive wins. |
+| 💡 | **Friends leaderboard** | M–L | Yes (small) | Scores saved online, so everyone sees the top 10. Needs a free database service. |
+| 💡 | **Ghost of a friend** | L | Yes | Challenge link plus your friend's actual run as a ghost. |
+| 💡 | **Live online racing** | L | Yes (always on) | Real-time races. The most work by far (servers, lag, cheating). Best left until lots of people play. |
+
+## Phase 5: A real app
+*Goal: Flipwire on the App Store and Google Play.*
+
+| | Idea | Size | Why |
+|---|---|---|---|
+| ⬜ | **Wrap with Capacitor** | M | Turns the web game into iPhone and Android apps. |
+| ⬜ | **Icon, splash screen, landscape lock, full screen** | S | Feels like a real app from the moment it opens. |
+| ⬜ | **Native vibration and storage** | S | Vibration that works on iPhone too; scores stored safely. |
+| ⬜ | **Install on your own phone** | S | Free with Xcode (iPhone) or Android Studio. |
+| 💡 | **Publish to the stores** | M | Apple: $99/year. Google Play: $25 one time. Needs screenshots, a description and a privacy note. |
+| 💡 | **Game Center / Play Games leaderboards** | M | Apple's and Google's built-in leaderboards and achievements. |
+
+## Phase 6: Learn from players
+*Goal: decide what to build next from what players actually do.*
+
+| | Idea | Size | Why |
+|---|---|---|---|
+| 💡 | **Feedback button** | S | A link on the start screen to a simple form ("What should we add?"). |
+| 💡 | **Privacy-friendly stats** | M | Anonymous counts like "where do most runs end?" to find the parts that feel unfair. No personal data. |
+| 💡 | **Settings screen** | S | Volume, vibration on/off, reduced motion (less shake and flashing). |
+| 💡 | **Colorblind check** | S | Make sure spikes, walls, middle platforms and boosts are told apart by shape too, not only color. |
 
 ---
 
-## More ideas 💡
-**Keep players coming back**
-- 💡 Unlockable runner colors and trail styles, earned by score milestones
-- 💡 Missions: "flip 50 times in one run", "use 3 boosts", "reach 500 without a boost"
-- 💡 Collectible coins along risky routes, spent on cosmetics (no real money)
+## How to pick what's next
+A good rule: **finish Phase 1 first.** It's small, and it makes the link you
+already shared work better for every new friend. After that, choose by what
+you want more of: *more fun to play* (Phase 2), *more reasons to return*
+(Phase 3) or *more competition* (Phase 4). The **Challenge link** in Phase 4
+is a great early pick: small, no server needed, and very shareable.
 
-**Make it feel even better**
-- 💡 Near-miss bonus: extra points for flipping at the last possible moment
-- 💡 Generated background music whose tempo rises with your speed
-- 💡 Color themes that shift every 1,000 points (the world "levels up")
-- 💡 Power-ups: shield (survive one hit), slow-motion for 3 seconds
-
-**Friendlier for everyone**
-- 💡 First-run tutorial: three gentle prompts instead of a text hint
-- 💡 Settings screen: sound volume, vibration on/off, reduced motion (less shake/flashing)
-- 💡 Colorblind-friendly check of the palette (spikes vs. platforms vs. boosts)
+Every feature still follows the same routine: build in small steps, prove
+with the test robot that levels stay beatable, try it on your phone, then
+push it live.
