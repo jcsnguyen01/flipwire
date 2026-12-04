@@ -87,6 +87,29 @@ export const GEN = {
   flightSafety: 1.25, // extra room on top of the exact flip time, to be safe
 };
 
+// Obstacles that change the shape of a lane.
+//  - WALL: a raised block at the END of a stretch. Flip before it, or it
+//    blocks you while the screen keeps scrolling (pushed off = game over).
+//  - STEP DOWN: a small drop partway along a stretch. Harmless, but it
+//    breaks up the rhythm, and you can't flip while you're dropping.
+// "Chance" values are how likely each stretch is to get one (0 = never,
+// 1 = always), sliding from the easy value to the hard value as
+// difficulty rises.
+export const OBSTACLES = {
+  wallsFromScore: 150, // no walls before this score, so you can learn the basics first
+  wallChanceEasy: 0.3,
+  wallChanceHard: 0.6,
+  wallHeightMin: 40, // how far the wall sticks up above the surface you run on
+  wallHeightMax: 90,
+  wallWidthMinSec: 0.2, // how long the raised block is (in seconds of running)
+  wallWidthMaxSec: 0.45,
+
+  stepDownChanceEasy: 0.2,
+  stepDownChanceHard: 0.5,
+  stepDownMin: 24, // size of the drop, in pixels
+  stepDownMax: 56,
+};
+
 export const SOUND = {
   volume: 0.5, // overall loudness, 0 (silent) to 1 (full)
   milestoneEvery: 100, // play a little "ding" every time your score passes a multiple of this

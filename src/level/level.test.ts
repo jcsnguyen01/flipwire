@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SPEED } from '../config';
+import { OBSTACLES, SCORE, SPEED } from '../config';
 import { difficultyAt, speedAt } from './difficulty';
-import { LevelGenerator } from './LevelGenerator';
+import { LevelGenerator, type PlatformData } from './LevelGenerator';
 import { simulateRun, type FlipTiming } from './simulate';
 
 // AUTOMATED TESTS
@@ -26,13 +26,46 @@ describe('level generator', () => {
 
   // The big one: every level must be beatable whether you flip at the very
   // start of a window, in the middle, or at the last possible moment.
+  // And a flip inside the window should be CLEAN: never scraping a wall.
   it.each<FlipTiming>(['early', 'middle', 'late'])('every level is beatable when flipping %s', (timing) => {
     const failures: string[] = [];
     for (let seed = 1; seed <= SEEDS; seed++) {
       const result = simulateRun(seed, timing, DISTANCE);
       if (!result.survived) failures.push(`seed ${seed}: ${result.reason} at distance ${Math.round(result.distance)}`);
+      else if (result.bumps > 0) failures.push(`seed ${seed}: bumped into a wall ${result.bumps} times`);
     }
     expect(failures).toEqual([]);
+  });
+});
+
+describe('walls and steps', () => {
+  const pieces: PlatformData[] = [];
+  for (let seed = 1; seed <= 50; seed++) pieces.push(...new LevelGenerator(seed).generateUpTo(DISTANCE));
+  const walls = pieces.filter((p) => p.kind === 'wall');
+
+  it('adds walls', () => {
+    expect(walls.length).toBeGreaterThan(100);
+  });
+
+  it('adds step downs (a stretch made of two slabs at different heights)', () => {
+    const steps = pieces.filter(
+      (p, i) => i > 0 && p.kind === 'platform' && pieces[i - 1].kind === 'platform' && pieces[i - 1].lane === p.lane,
+    );
+    expect(steps.length).toBeGreaterThan(100);
+  });
+
+  it('keeps walls away until the player has learned the basics', () => {
+    const earliestWall = Math.min(...walls.map((w) => w.x));
+    expect(earliestWall / SCORE.pixelsPerPoint).toBeGreaterThan(OBSTACLES.wallsFromScore);
+  });
+
+  it('walls really block you: a robot that ignores them gets pushed off', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const result = simulateRun(seed, 'ignoreWalls', DISTANCE);
+      expect(result.reason).toBe('pushed');
+      // ...and it happens at a wall, which only exist after the starting score
+      expect(result.distance / SCORE.pixelsPerPoint).toBeGreaterThan(OBSTACLES.wallsFromScore - 10);
+    }
   });
 });
 

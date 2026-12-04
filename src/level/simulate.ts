@@ -12,15 +12,18 @@ import { speedAt } from './difficulty';
 //   - if the runner ends up inside a platform, push it back out:
 //     from above/below = landing; from the side = blocked by a wall
 //
-// The robot only decides WHEN to flip. Testing a few different timings
-// (earliest possible, middle, last moment) shows every flip window works.
+// The robot only decides WHEN to flip. The level designer marks a "flip
+// window" on each stretch; testing the earliest, middle and last moment of
+// every window shows the whole window really works. 'ignoreWalls' plays
+// normally except it never flips before a wall, to check walls really stop you.
 
-export type FlipTiming = 'early' | 'middle' | 'late';
+export type FlipTiming = 'early' | 'middle' | 'late' | 'ignoreWalls';
 
 export interface SimResult {
   survived: boolean;
   distance: number; // how far the camera got
   flips: number;
+  bumps: number; // times the runner ran into the side of something
   reason?: 'fell' | 'pushed'; // how it died, if it did
 }
 
@@ -38,6 +41,8 @@ export function simulateRun(seed: number, timing: FlipTiming, maxDistance: numbe
   let dir: 1 | -1 = 1; // gravity: 1 = down, -1 = up
   let grounded = false;
   let flips = 0;
+  let bumps = 0;
+  let wasBlocked = false;
 
   while (camX < maxDistance) {
     const speed = speedAt(camX);
@@ -60,9 +65,15 @@ export function simulateRun(seed: number, timing: FlipTiming, maxDistance: numbe
     const vx = speed + clamp((homeX - x) * 4, -speed * 0.5, speed * 0.6);
     const prevX = x;
     x += vx * STEP;
+    let blocked = false;
     for (const p of platforms) {
-      if (overlaps(p, x, y) && prevX + HALF <= p.x + 0.5) x = p.x - HALF; // ran into its left side
+      if (overlaps(p, x, y) && prevX + HALF <= p.x + 0.5) {
+        x = p.x - HALF; // ran into its left side
+        blocked = true;
+      }
     }
+    if (blocked && !wasBlocked) bumps++; // count each new bump once
+    wasBlocked = blocked;
 
     // Fall (or rise) under gravity.
     vy += PLAYER.gravity * dir * STEP;
@@ -83,22 +94,29 @@ export function simulateRun(seed: number, timing: FlipTiming, maxDistance: numbe
     }
 
     // Same game over rules as the real game.
-    if (y > GAME_HEIGHT + PLAYER.size || y < -PLAYER.size) return { survived: false, distance: camX, flips, reason: 'fell' };
-    if (x < camX - HALF) return { survived: false, distance: camX, flips, reason: 'pushed' };
+    if (y > GAME_HEIGHT + PLAYER.size || y < -PLAYER.size) return { survived: false, distance: camX, flips, bumps, reason: 'fell' };
+    if (x < camX - HALF) return { survived: false, distance: camX, flips, bumps, reason: 'pushed' };
   }
-  return { survived: true, distance: camX, flips };
+  return { survived: true, distance: camX, flips, bumps };
 }
 
 function shouldFlip(platforms: PlatformData[], x: number, y: number, dir: 1 | -1, timing: FlipTiming): boolean {
-  // The platform we're standing on, and the next one on the opposite lane.
-  const current = platforms.find((p) => x >= p.x && x <= p.x + p.width && (dir === 1 ? p.y > y : p.y < y));
-  if (!current) return false;
-  const next = platforms.find((p) => p.lane !== current.lane && p.x > current.x);
-  if (!next) return false;
+  // The platform we're standing on: the closest surface on the gravity side.
+  let current: PlatformData | undefined;
+  let closest = Infinity;
+  for (const p of platforms) {
+    if (x < p.x || x > p.x + p.width) continue;
+    const gap = dir === 1 ? p.y - y : y - (p.y + p.height); // distance to its surface
+    if (gap >= 0 && gap < closest) {
+      closest = gap;
+      current = p;
+    }
+  }
+  const w = current?.flipWindow;
+  if (!w) return false; // no window here (yet): keep running
+  if (timing === 'ignoreWalls' && w.beforeWall) return false;
 
-  const earliest = next.x; // the next platform has just arrived over/under us
-  const latest = current.x + current.width - 14; // right before running off the end
-  const target = timing === 'early' ? earliest : timing === 'late' ? latest : (earliest + latest) / 2;
+  const target = timing === 'early' ? w.from : timing === 'late' ? w.to : (w.from + w.to) / 2; // 'ignoreWalls' uses the middle
   return x >= target;
 }
 

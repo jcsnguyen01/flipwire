@@ -41,7 +41,7 @@ The order matters: the first step is the foundation the others plug into.
    number), so the same seed always builds the same level. Invisible to
    players, but it's what makes the Daily Challenge and racing friends
    possible later (Phase 4). Much easier to do now than to retrofit.
-3. ⬜ **Steps up and down on the same lane.** A step *down* is a small drop.
+3. ✅ **Steps up and down on the same lane.** A step *down* is a small drop.
    A step *up* is a **wall**: hit it and you're blocked while the screen
    keeps scrolling. Flip away in time or get pushed off the left edge.
 4. ⬜ **Spikes.** Short rows of spikes on some platforms. Touch them and it's

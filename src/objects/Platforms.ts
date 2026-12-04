@@ -39,6 +39,8 @@ export class PlatformSpawner {
     const rect = this.scene.add
       .rectangle(p.x + p.width / 2, p.y + p.height / 2, p.width, p.height, COLORS.platformFill)
       .setStrokeStyle(2, COLORS.platformEdge);
+    // Keep the designer's notes on the rectangle (useful for debugging/testing).
+    rect.setData({ kind: p.kind, flipWindow: p.flipWindow });
     this.group.add(rect); // adding to a static group makes it solid
   }
 }
