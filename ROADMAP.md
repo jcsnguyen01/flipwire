@@ -5,7 +5,7 @@ are playing it. This roadmap groups ideas into phases by **goal**: each phase
 answers one question about the game. Phases are in a suggested order, but
 you can pull any idea forward.
 
-**Legend:** ✅ done · 🔜 suggested next · ⬜ planned · 💡 idea
+**Legend:** ✅ done · 🔜 suggested next · ⬜ planned · ⏸️ on hold · 💡 idea
 **Size:** **S** = one short session · **M** = a few small steps · **L** = several sessions
 
 ---
@@ -31,7 +31,7 @@ new people are trying the game.
 | | Idea | Size | Why |
 |---|---|---|---|
 | ✅ | **Nice link preview** (+ icon for the browser tab and home screen) | S | When you text the link, show a picture and "Flipwire: tap to flip gravity" instead of a bare URL. More friends tap it. |
-| 🔜 | **First-run tutorial** | S | Three quick prompts on the first run ("Tap to flip!", "Flip before the wall", "Avoid pink spikes") instead of learning by dying. |
+| ⏸️ | **First-run tutorial** | S | On hold: the game explains itself for now. Already built and saved on the `idea/tutorial` branch (tips for flip, walls, middle platforms, spikes), ready if new players get stuck. |
 | 🔜 | **Share your score** | S | A "Share" button on game over: *"I scored 1,234 in Flipwire. Beat me!"* plus the link. Uses the phone's own share menu. |
 | ⬜ | **Pause** | S | A pause button, and auto-pause when you switch apps or get a text. Today a notification can cost you a run. |
 | ⬜ | **"What got you" on game over** | S | Show *Spiked*, *Pushed off* or *Fell*, so a death feels like a lesson, not random. |
