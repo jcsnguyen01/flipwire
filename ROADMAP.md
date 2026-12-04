@@ -19,7 +19,8 @@ you can pull any idea forward.
   they're beatable)
 - **Variety:** difficulty that rises with score, seeded levels, steps down,
   walls (from 150 pts), three-row middle sections (from 200), spikes (from 300),
-  swinging lifts over spike pits (from 450), moving gates (from 600)
+  swinging lifts over spike pits (from 450), moving gates (from 600),
+  four world themes (a new one every 1,000 pts)
 - **Online:** public on GitHub, auto-deploys to GitHub Pages after tests pass
 - **Friendlier:** link preview + icons, Share your score, Pause
 
@@ -51,7 +52,7 @@ new people are trying the game.
 | 💡 | **Crumbling platforms** | M | They fall a moment after you land, so you can't wait around. |
 | 💡 | **No-flip zones** | S | A short tinted stretch where gravity is locked. Plan your flip before you enter. |
 | 💡 | **Tunnels** | M | Floor and ceiling close in, leaving a tight gap. Quick, precise flips. |
-| 💡 | **World themes** | M | Colors shift every 1,000 points (night → neon → sunset), so progress *feels* like progress. |
+| ✅ | **World themes** | M | Every 1,000 points the world changes: Night → Neon → Sunset → Deep Sea, then round again. You see the new colors coming; danger stays pink. |
 | 💡 | **Music that speeds up** | M | Generated background beat whose tempo follows your speed. |
 
 ## Phase 3: Play with friends

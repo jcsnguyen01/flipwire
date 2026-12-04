@@ -23,8 +23,9 @@ export function makeTextures(scene: Phaser.Scene): void {
 
   // Background tile: one small dot in a 48x48 square. Repeated across the
   // screen it makes a subtle grid that scrolls, so you can feel the speed.
+  // It's white, so each world can tint it its own color.
   g.clear();
-  g.fillStyle(COLORS.backgroundDot, 1);
+  g.fillStyle(0xffffff, 1);
   g.fillCircle(24 * r, 24 * r, 2 * r);
   g.generateTexture('bgdot', 48 * r, 48 * r);
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER, SOUND, SPEED } from '../config';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER, SOUND, SPEED, THEMES } from '../config';
 import { scoreAt, speedAt } from '../level/difficulty';
 import { motionOffset, type Motion } from '../level/LevelGenerator';
 import { Random } from '../level/Random';
@@ -8,6 +8,7 @@ import { PlatformSpawner } from '../objects/Platforms';
 import { IMAGE_SCALE, setupCamera, textStyle } from '../utils/display';
 import { sfx } from '../utils/sfx';
 import { loadHighScore, saveHighScore } from '../utils/storage';
+import { themeAtX, themeIndexAtScore } from '../utils/theme';
 import { makeTextures } from '../utils/textures';
 import type { GameOverData } from './GameOverScene';
 
@@ -23,7 +24,7 @@ type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 export class GameScene extends Phaser.Scene {
   private player!: Player;
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
-  private hazards!: Phaser.Physics.Arcade.StaticGroup; // spikes
+  private hazards!: Phaser.Physics.Arcade.StaticGroup; // spikes and gates
   private spawner!: PlatformSpawner;
   private background!: Phaser.GameObjects.TileSprite;
   private scoreText!: Phaser.GameObjects.Text;
@@ -39,6 +40,7 @@ export class GameScene extends Phaser.Scene {
   private bestScore = 0;
   private passedBest = false; // already celebrated beating the best this run?
   private isDead = false;
+  private world = 0; // which theme (THEMES) the runner is in
 
   constructor() {
     super('Game');
@@ -64,7 +66,12 @@ export class GameScene extends Phaser.Scene {
       .tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, 'bgdot')
       .setTileScale(IMAGE_SCALE)
       .setOrigin(0)
-      .setScrollFactor(0);
+      .setScrollFactor(0)
+      .setDepth(-3); // the very back
+
+    // Start in the first world's colors.
+    this.world = 0;
+    this.setSky(THEMES[0].background, THEMES[0].backgroundDot);
 
     // "Static" bodies never move; perfect for platforms.
     this.platforms = this.physics.add.staticGroup();
@@ -168,6 +175,8 @@ export class GameScene extends Phaser.Scene {
       sfx.land();
       const dir = this.player.direction; // 1 = on a floor, -1 = on a ceiling
       const feetY = this.player.y + (dir * PLAYER.size) / 2;
+      const dustColor = themeAtX(this.player.x).platformEdge; // dust matches the world's platforms
+      this.dustUp.particleTint = this.dustDown.particleTint = dustColor;
       (dir === 1 ? this.dustUp : this.dustDown).explode(6, this.player.x, feetY);
     });
 
@@ -210,6 +219,10 @@ export class GameScene extends Phaser.Scene {
       }
       this.score = newScore;
       this.scoreText.setText(String(this.score));
+
+      // Crossed into the next world?
+      const world = themeIndexAtScore(newScore);
+      if (world !== this.world) this.enterWorld(world);
     }
     this.background.tilePositionX = cam.scrollX * 0.3;
     this.moveMovingPlatforms(cam.scrollX);
@@ -253,6 +266,64 @@ export class GameScene extends Phaser.Scene {
       if (skin) skin.y = newY; // a gate's drawing follows its deadly zone
       if (standingOnIt) p.y += dy;
     }
+  }
+
+  // Fade the background into the new world's colors and flash its name.
+  // (The platforms ahead were already built in the new colors, so you saw
+  // the new world coming.)
+  private enterWorld(index: number): void {
+    const from = THEMES[this.world];
+    const to = THEMES[index];
+    this.world = index;
+
+    // A "counter" tween just counts 0 to 100 smoothly; each step we mix
+    // the old and new colors by that much.
+    const mix = (a: number, b: number, t: number) => {
+      const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+        Phaser.Display.Color.ValueToColor(a),
+        Phaser.Display.Color.ValueToColor(b),
+        100,
+        t,
+      );
+      return Phaser.Display.Color.GetColor(c.r, c.g, c.b);
+    };
+    this.tweens.addCounter({
+      from: 0,
+      to: 100,
+      duration: 1200,
+      onUpdate: (tween) => {
+        const t = tween.getValue() ?? 100;
+        this.setSky(mix(from.background, to.background, t), mix(from.backgroundDot, to.backgroundDot, t));
+      },
+    });
+
+    // The world's name, big and faint in the middle of the sky. It sits
+    // BEHIND the platforms and spikes (depth -1.5), so it never hides them.
+    const banner = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2, to.name, textStyle(56, COLORS.text, true))
+      .setOrigin(0.5)
+      .setLetterSpacing(18)
+      .setScrollFactor(0)
+      .setDepth(-1.5)
+      .setAlpha(0);
+    this.tweens.chain({
+      targets: banner,
+      tweens: [
+        { alpha: 0.35, duration: 400 },
+        { alpha: 0.35, duration: 1000 }, // hold
+        { alpha: 0, duration: 700, onComplete: () => banner.destroy() },
+      ],
+    });
+  }
+
+  // The sky: the game's background color, its scrolling dots, and the
+  // page around the game (the bars at the sides of wide phone screens).
+  private setSky(color: number, dots: number): void {
+    this.cameras.main.setBackgroundColor(color);
+    this.background.setTint(dots);
+    const css = '#' + color.toString(16).padStart(6, '0');
+    document.documentElement.style.background = css;
+    document.body.style.background = css;
   }
 
   private handleTap(): void {

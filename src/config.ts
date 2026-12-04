@@ -10,16 +10,12 @@ export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
 
 // Colors. Phaser uses numbers like 0xRRGGBB for shapes and '#RRGGBB' strings for text.
+// (The level's scenery colors change with each world: see THEMES below.
+// These are the ones that never change, plus the menus' colors.)
 export const COLORS = {
   background: 0x0e1024, // deep navy
-  backgroundDot: 0x20254d, // faint dots that scroll behind everything
   platformFill: 0x1d2147, // slightly lighter navy
   platformEdge: 0x5ee7ff, // bright cyan outline
-  wallFill: 0x241e4f, // walls: a purple-tinted navy...
-  wallEdge: 0xa78bfa, // ...with violet edges and stripes, so they read as "obstacle"
-  wallFace: 0xe4dbff, // pale violet for the side you'd run into
-  middleEdge: 0x7dffc4, // mint outline for middle-row platforms (still a "safe" cool color)
-  movingRail: 0x5ee7ff, // guide rails showing how far a lift travels
   gate: 0xff5c7a, // gates are deadly, so they share the spikes' pink...
   gateCore: 0xffd1dc, // ...with a bright core so they read as "energy"
   player: 0xffd166, // warm yellow, stands out against the cool blues
@@ -29,6 +25,71 @@ export const COLORS = {
   textDim: '#7d84b2',
   textAccent: '#ffd166', // same yellow as the runner, for "tap" prompts and new bests
 };
+
+// WORLD THEMES. Every `THEME_EVERY` points the world changes color, so
+// getting further FEELS like progress. After the last one, it starts over.
+// Only the "safe" scenery changes: spikes and gates stay pink and the
+// runner stays yellow in every world, so danger always looks like danger.
+export interface Theme {
+  name: string; // shown briefly when you enter it
+  background: number;
+  backgroundDot: number; // the scrolling dots
+  platformFill: number;
+  platformEdge: number; // also the color of landing dust and lift rails
+  middleEdge: number; // middle-row platforms
+  wallFill: number;
+  wallEdge: number;
+  wallFace: number;
+}
+
+export const THEME_EVERY = 1000; // points per world
+
+export const THEMES: Theme[] = [
+  {
+    name: 'NIGHT', // deep navy and cyan: the original look
+    background: 0x0e1024,
+    backgroundDot: 0x20254d,
+    platformFill: 0x1d2147,
+    platformEdge: 0x5ee7ff,
+    middleEdge: 0x7dffc4,
+    wallFill: 0x241e4f,
+    wallEdge: 0xa78bfa,
+    wallFace: 0xe4dbff,
+  },
+  {
+    name: 'NEON', // near-black purple with electric green
+    background: 0x0b0618,
+    backgroundDot: 0x2a1450,
+    platformFill: 0x170c2e,
+    platformEdge: 0x3dff9a,
+    middleEdge: 0x5ee7ff,
+    wallFill: 0x24103f,
+    wallEdge: 0xd17bff,
+    wallFace: 0xf3dcff,
+  },
+  {
+    name: 'SUNSET', // warm plum with soft peach, mint middles and cool blue walls
+    background: 0x2a1030,
+    backgroundDot: 0x4f2348,
+    platformFill: 0x3a1a3e,
+    platformEdge: 0xffd9c2,
+    middleEdge: 0x9dffc8,
+    wallFill: 0x1e2350,
+    wallEdge: 0x8fc4ff,
+    wallFace: 0xdcecff,
+  },
+  {
+    name: 'DEEP SEA', // dark teal water
+    background: 0x03161d,
+    backgroundDot: 0x0d3644,
+    platformFill: 0x0a2a35,
+    platformEdge: 0x4de8d0,
+    middleEdge: 0xb4ff8f,
+    wallFill: 0x14243f,
+    wallEdge: 0x7aa2ff,
+    wallFace: 0xdbe6ff,
+  },
+];
 
 // The phone's own system font: crisp, familiar, and nothing to download.
 export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

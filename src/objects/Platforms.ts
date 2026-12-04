@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, SPIKES } from '../config';
 import { LevelGenerator, type PlatformData } from '../level/LevelGenerator';
+import { themeAtX } from '../utils/theme';
 
 // Turns the level designer's list of rectangles into solid, visible
 // platforms, and removes ones that have scrolled away behind the screen.
@@ -51,12 +52,14 @@ export class PlatformSpawner {
 
   private addPlatform(p: PlatformData): void {
     const isWall = p.kind === 'wall';
-    // Walls are violet; middle-row platforms get a mint edge so a three-row
-    // section is easy to spot; everything else is the normal cyan.
-    const edge = isWall ? COLORS.wallEdge : p.row === 'middle' ? COLORS.middleEdge : COLORS.platformEdge;
+    // Colors come from the world (theme) this piece is in. Walls get their
+    // own obstacle color; middle-row platforms get a different edge so a
+    // three-row section is easy to spot.
+    const t = themeAtX(p.x);
+    const edge = isWall ? t.wallEdge : p.row === 'middle' ? t.middleEdge : t.platformEdge;
     // Rectangles are positioned by their center, so shift by half the size.
     const rect = this.scene.add
-      .rectangle(p.x + p.width / 2, p.y + p.height / 2, p.width, p.height, isWall ? COLORS.wallFill : COLORS.platformFill)
+      .rectangle(p.x + p.width / 2, p.y + p.height / 2, p.width, p.height, isWall ? t.wallFill : t.platformFill)
       .setStrokeStyle(2, edge);
     // Keep the designer's notes on the rectangle (useful for debugging/testing).
     rect.setData({ kind: p.kind, flipWindow: p.flipWindow });
@@ -128,10 +131,11 @@ export class PlatformSpawner {
     const a = p.motion!.amplitude;
     const top = p.y - a;
     const bottom = p.y + p.height + a;
+    const rail = themeAtX(p.x).platformEdge;
     const g = this.scene.add.graphics().setDepth(-2); // behind the platforms
     for (const x of [p.x + 10, p.x + p.width - 10]) {
-      g.lineStyle(3, COLORS.movingRail, 0.45).lineBetween(x, top, x, bottom);
-      g.lineStyle(3, COLORS.movingRail, 0.9); // small caps at each end
+      g.lineStyle(3, rail, 0.45).lineBetween(x, top, x, bottom);
+      g.lineStyle(3, rail, 0.9); // small caps at each end
       g.lineBetween(x - 7, top, x + 7, top);
       g.lineBetween(x - 7, bottom, x + 7, bottom);
     }
@@ -142,10 +146,11 @@ export class PlatformSpawner {
   private drawWallDecor(p: PlatformData): Phaser.GameObjects.Graphics {
     const g = this.scene.add.graphics({ x: p.x, y: p.y });
     const { width: w, height: h } = p;
+    const t = themeAtX(p.x);
 
     // Diagonal "/" stripes. Each one is the line x + y = k; we work out
     // where it enters and leaves the box so it never spills outside.
-    g.lineStyle(3, COLORS.wallEdge, 0.35);
+    g.lineStyle(3, t.wallEdge, 0.35);
     for (let k = 10; k < w + h; k += 14) {
       const x1 = Math.max(0, k - h); // where the line starts (bottom or left edge)
       const x2 = Math.min(w, k); // where it ends (right or top edge)
@@ -153,7 +158,7 @@ export class PlatformSpawner {
     }
 
     // The side you'd crash into: a brighter, thicker edge.
-    g.lineStyle(3, COLORS.wallFace, 1);
+    g.lineStyle(3, t.wallFace, 1);
     g.lineBetween(0, 0, 0, h);
     return g;
   }
