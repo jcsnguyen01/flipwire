@@ -26,18 +26,18 @@ steps that can be built and tested one at a time, like the MVP was.
   after each step, so if a new feature breaks something we can see exactly
   what changed and roll back. Strongly recommended before big changes
   like Phase 2. Takes a couple of minutes.
-- ⬜ **Turn the test robot into a saved script.** Right now I rebuild it
+- ✅ **Turn the test robot into a saved script.** Run it with `npm test`. Right now I rebuild it
   each time. Saved, it can play 1,000 generated levels in seconds and
   prove every new obstacle type is still beatable.
 
 ## Phase 2: Variety & difficulty ⬜
 The order matters: the first step is the foundation the others plug into.
 
-1. ⬜ **Difficulty level.** One number that rises from 0 to 1 as your score
+1. ✅ **Difficulty level.** One number that rises from 0 to 1 as your score
    climbs. Everything below reads it: how often obstacles appear, how
    tight the flip windows are, and the top speed (which can then go past
    600, re-tested at each new speed).
-2. ⬜ **Seeded randomness.** The level generator gets a "seed" (a starting
+2. ✅ **Seeded randomness.** The level generator gets a "seed" (a starting
    number), so the same seed always builds the same level. Invisible to
    players, but it's what makes the Daily Challenge and racing friends
    possible later (Phase 4). Much easier to do now than to retrofit.

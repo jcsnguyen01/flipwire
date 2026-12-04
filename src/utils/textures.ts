@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { COLORS, PLAYER, RENDER_SCALE } from '../config';
+import { COLORS, PLAYER } from '../config';
+import { RENDER_SCALE } from './display';
 
 // We have no image files, so we draw shapes once with code and save
 // them as "textures" (in-memory images) that sprites can use.

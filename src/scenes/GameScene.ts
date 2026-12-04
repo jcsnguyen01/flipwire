@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER, SCORE, SOUND, SPEED } from '../config';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER, SOUND, SPEED } from '../config';
+import { scoreAt, speedAt } from '../level/difficulty';
+import { Random } from '../level/Random';
 import { Player } from '../objects/Player';
 import { PlatformSpawner } from '../objects/Platforms';
 import { IMAGE_SCALE, setupCamera, textStyle } from '../utils/display';
@@ -29,7 +31,7 @@ export class GameScene extends Phaser.Scene {
   private dustDown!: Emitter; // dust kicked down off a ceiling
   private crashBurst!: Emitter;
   private speed = SPEED.start;
-  private elapsed = 0; // seconds since this run started
+  private seed = 0; // the number this run's level is built from
   private score = 0;
   private bestScore = 0;
   private passedBest = false; // already celebrated beating the best this run?
@@ -45,7 +47,7 @@ export class GameScene extends Phaser.Scene {
 
     // Reset everything (this runs again on every restart).
     this.speed = SPEED.start;
-    this.elapsed = 0;
+    this.seed = Random.newSeed(); // a new level every run (a Daily Challenge would pick a fixed one)
     this.score = 0;
     this.bestScore = loadHighScore();
     this.passedBest = false;
@@ -63,8 +65,8 @@ export class GameScene extends Phaser.Scene {
 
     // "Static" bodies never move; perfect for platforms.
     this.platforms = this.physics.add.staticGroup();
-    this.spawner = new PlatformSpawner(this, this.platforms);
-    this.spawner.fillUpTo(GAME_WIDTH, this.speed);
+    this.spawner = new PlatformSpawner(this, this.platforms, this.seed);
+    this.spawner.fillUpTo(GAME_WIDTH);
 
     // Start the runner standing on the first floor.
     this.player = new Player(this, PLAYER.x, this.spawner.startSurfaceY - PLAYER.size / 2);
@@ -146,15 +148,13 @@ export class GameScene extends Phaser.Scene {
     if (this.isDead) return;
     const seconds = delta / 1000;
 
-    // Speed up a little every second, until we hit the top speed.
-    this.elapsed += seconds;
-    this.speed = Math.min(SPEED.max, SPEED.start + SPEED.increasePerSec * this.elapsed);
-
+    // Speed depends on how far we've scrolled (see level/difficulty.ts).
     const cam = this.cameras.main;
+    this.speed = speedAt(cam.scrollX);
     cam.scrollX += this.speed * seconds;
 
     // Score = distance travelled. Only redraw the text when the number changes.
-    const newScore = Math.floor(cam.scrollX / SCORE.pixelsPerPoint);
+    const newScore = scoreAt(cam.scrollX);
     if (newScore !== this.score) {
       // Crossed into a new hundred? Little "ding".
       if (Math.floor(newScore / SOUND.milestoneEvery) > Math.floor(this.score / SOUND.milestoneEvery)) {
@@ -174,7 +174,7 @@ export class GameScene extends Phaser.Scene {
     this.player.run(this.speed, cam.scrollX + PLAYER.x);
     this.player.update();
 
-    this.spawner.fillUpTo(cam.scrollX + GAME_WIDTH, this.speed);
+    this.spawner.fillUpTo(cam.scrollX + GAME_WIDTH);
     this.spawner.removeBehind(cam.scrollX);
 
     // Game over checks: fell off the top or bottom, or got pushed off the left.

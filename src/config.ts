@@ -1,26 +1,13 @@
 // All the "knobs" for the game live here, so you can tweak the feel
 // without hunting through the code.
+//
+// This file must not use anything browser-only (like `window`), because
+// the level tests run it outside a browser.
 
 // The game is drawn at this size, then scaled up/down to fit the screen.
 // 16:9 landscape matches most phones held sideways.
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
-
-// SHARPNESS: the game logic always thinks in 960x540 "game pixels", but we
-// DRAW it with more real pixels when the screen has them, so it isn't
-// stretched and blurry. On a modern phone this is about 2-2.5 real pixels
-// per game pixel. We use the long and short sides of the screen, so the
-// answer is the same whichever way you hold it. Capped at 2.5 to keep
-// older phones fast.
-export const RENDER_SCALE = computeRenderScale();
-
-function computeRenderScale(): number {
-  const dpr = window.devicePixelRatio || 1; // real pixels per CSS pixel
-  const long = Math.max(window.innerWidth, window.innerHeight) * dpr;
-  const short = Math.min(window.innerWidth, window.innerHeight) * dpr;
-  const fit = Math.min(long / GAME_WIDTH, short / GAME_HEIGHT);
-  return Math.min(2.5, Math.max(1, fit));
-}
 
 // Colors. Phaser uses numbers like 0xRRGGBB for shapes and '#RRGGBB' strings for text.
 export const COLORS = {
@@ -51,11 +38,22 @@ export const PLAYER = {
 };
 
 // How fast the world scrolls, in pixels per second.
-// It starts gentle and climbs steadily until it hits the cap.
+// Speed depends on how FAR you've gone (not how long you've played), so a
+// level built from a seed always comes out exactly the same.
+// Stage 1: climbs fairly quickly from `start` to `cruise` (about a minute).
+// Stage 2: keeps creeping up, more gently, until `max`.
 export const SPEED = {
   start: 320,
-  increasePerSec: 5, // added to the speed every second (reaches max in about a minute)
-  max: 600, // top speed; the platform generator was tested to stay fair up to here
+  accel: 5, // stage 1: gain this much speed per second
+  cruise: 600, // where stage 1 ends (around score 640)
+  lateAccel: 1.5, // stage 2: gentler speed-up per second
+  max: 720, // top speed (around score 1,950); levels are tested up to here
+};
+
+// Difficulty is a number from 0 (your first steps) to 1 (expert), based on
+// your score. Phase 2 features read it to decide how hard to make things.
+export const DIFFICULTY = {
+  fullAtScore: 2000, // difficulty reaches 1 at this score
 };
 
 export const SCORE = {
@@ -81,9 +79,11 @@ export const LANES = {
 export const GEN = {
   startLength: 1100, // the first floor is long so you can get your bearings
   overlapMinSec: 0.12, // shortest time both lanes have a platform (your flip window)
-  overlapMaxSec: 0.45, // longest flip window
+  overlapMaxSec: 0.45, // longest flip window (at difficulty 0)
+  overlapMaxSecHard: 0.28, // longest flip window at difficulty 1 (windows get tighter)
   runMinSec: 0.25, // shortest calm stretch after landing, before the next window opens
-  runMaxSec: 1.1, // longest calm stretch
+  runMaxSec: 1.1, // longest calm stretch (at difficulty 0)
+  runMaxSecHard: 0.75, // longest calm stretch at difficulty 1 (flips come quicker)
   flightSafety: 1.25, // extra room on top of the exact flip time, to be safe
 };
 

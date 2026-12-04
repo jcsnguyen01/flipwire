@@ -1,5 +1,21 @@
 import Phaser from 'phaser';
-import { FONT, RENDER_SCALE } from '../config';
+import { FONT, GAME_HEIGHT, GAME_WIDTH } from '../config';
+
+// SHARPNESS: the game logic always thinks in 960x540 "game pixels", but we
+// DRAW it with more real pixels when the screen has them, so it isn't
+// stretched and blurry. On a modern phone this is about 2-2.5 real pixels
+// per game pixel. We use the long and short sides of the screen, so the
+// answer is the same whichever way you hold it. Capped at 2.5 to keep
+// older phones fast.
+export const RENDER_SCALE = computeRenderScale();
+
+function computeRenderScale(): number {
+  const dpr = window.devicePixelRatio || 1; // real pixels per CSS pixel
+  const long = Math.max(window.innerWidth, window.innerHeight) * dpr;
+  const short = Math.min(window.innerWidth, window.innerHeight) * dpr;
+  const fit = Math.min(long / GAME_WIDTH, short / GAME_HEIGHT);
+  return Math.min(2.5, Math.max(1, fit));
+}
 
 // Every scene calls this first. The camera "zooms in" by RENDER_SCALE from
 // the top-left corner, so the 960x540 game world exactly fills the

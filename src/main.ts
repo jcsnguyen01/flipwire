@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from './config';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config';
 import { GameOverScene } from './scenes/GameOverScene';
 import { GameScene } from './scenes/GameScene';
 import { StartScene } from './scenes/StartScene';
+import { RENDER_SCALE } from './utils/display';
 
 // This is the entry point: it creates the game and tells Phaser
 // how big it is, how to scale it, and which physics to use.
