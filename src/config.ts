@@ -42,7 +42,7 @@ export interface Theme {
   wallFace: number;
 }
 
-export const THEME_EVERY = 1000; // points per world
+export const THEME_EVERY = 500; // points per world
 
 export const THEMES: Theme[] = [
   {
@@ -257,5 +257,10 @@ export const MIN_SAFE_SEC = 0.13;
 
 export const SOUND = {
   volume: 0.5, // overall loudness, 0 (silent) to 1 (full)
+  musicVolume: 0.45, // the music, compared with the sound effects (kept lower so flips stay clear)
+  tempoStart: 96, // beats per minute at the starting speed...
+  tempoMax: 140, // ...rising to this at top speed
+  hatsFromSpeed: 400, // the hi-hats join in at this speed
+  sparkleFromSpeed: 560, // and the fast melody at this one
   milestoneEvery: 100, // play a little "ding" every time your score passes a multiple of this
 };

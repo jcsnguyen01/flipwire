@@ -14,7 +14,7 @@ you can pull any idea forward.
 - **MVP:** tap/Space to flip gravity, always-beatable random levels, rising
   speed, score + saved best, start and game over screens, polish (trail,
   dust, crash effects, sharp on phones, "turn your phone" screen)
-- **Sound:** code-generated effects, mute button + **M** key
+- **Sound:** code-generated effects and music that speeds up with you, mute button + **M** key
 - **Safety net:** Git, automated tests (a robot plays 900+ levels to prove
   they're beatable)
 - **Variety:** difficulty that rises with score, seeded levels, steps down,
@@ -53,7 +53,8 @@ new people are trying the game.
 | 💡 | **No-flip zones** | S | A short tinted stretch where gravity is locked. Plan your flip before you enter. |
 | 💡 | **Tunnels** | M | Floor and ceiling close in, leaving a tight gap. Quick, precise flips. |
 | ✅ | **World themes** | M | Every 1,000 points the world changes: Night → Neon → Sunset → Deep Sea, then round again. You see the new colors coming; danger stays pink. |
-| 💡 | **Music that speeds up** | M | Generated background beat whose tempo follows your speed. |
+| ✅ | **Music that speeds up** | M | A code-made beat: its tempo follows your speed (96 → 140 BPM), hi-hats and a sparkly melody join as you speed up, and each world has its own chords. |
+| 💡 | **New background look** | M | Redesign the background (beyond the dots), e.g. layered scenery per world. Ideas to be decided. |
 
 ## Phase 3: Play with friends
 *Goal: friends compete with each other, not just alongside each other.*

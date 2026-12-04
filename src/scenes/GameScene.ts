@@ -6,6 +6,7 @@ import { Random } from '../level/Random';
 import { Player } from '../objects/Player';
 import { PlatformSpawner } from '../objects/Platforms';
 import { IMAGE_SCALE, setupCamera, textStyle } from '../utils/display';
+import { music } from '../utils/music';
 import { sfx } from '../utils/sfx';
 import { loadHighScore, saveHighScore } from '../utils/storage';
 import { themeAtX, themeIndexAtScore } from '../utils/theme';
@@ -105,7 +106,13 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.pause, this);
       this.game.events.off(Phaser.Core.Events.BLUR, this.pause, this);
+      this.events.off(Phaser.Scenes.Events.RESUME, music.resume, music);
     });
+
+    // MUSIC: starts with the run, and carries on after a pause (after the
+    // pause screen's 3-2-1 countdown, which is when this scene "resumes").
+    music.start();
+    this.events.on(Phaser.Scenes.Events.RESUME, music.resume, music);
 
     // Score (top left) and best score (top right). setScrollFactor(0)
     // pins them to the screen so they don't scroll away with the world.
@@ -138,6 +145,7 @@ export class GameScene extends Phaser.Scene {
     // Not while crashed, and not twice (a paused scene isn't "active").
     if (this.isDead || !this.scene.isActive()) return;
     this.scene.pause();
+    music.pause();
     this.scene.launch('Pause');
   }
 
@@ -225,6 +233,7 @@ export class GameScene extends Phaser.Scene {
       if (world !== this.world) this.enterWorld(world);
     }
     this.background.tilePositionX = cam.scrollX * 0.3;
+    music.setSpeed(this.speed); // the music's tempo follows the runner
     this.moveMovingPlatforms(cam.scrollX);
 
     this.player.run(this.speed, cam.scrollX + PLAYER.x);
@@ -275,6 +284,7 @@ export class GameScene extends Phaser.Scene {
     const from = THEMES[this.world];
     const to = THEMES[index];
     this.world = index;
+    music.setWorld(index); // each world has its own chords
 
     // A "counter" tween just counts 0 to 100 smoothly; each step we mix
     // the old and new colors by that much.
@@ -334,6 +344,7 @@ export class GameScene extends Phaser.Scene {
   private die(): void {
     if (this.isDead) return; // already crashed (spikes can report a touch more than once)
     this.isDead = true;
+    music.stop();
     this.physics.pause(); // freeze everything
     this.trail.stop();
     this.player.setTint(COLORS.danger);

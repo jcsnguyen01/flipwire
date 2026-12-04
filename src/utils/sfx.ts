@@ -41,6 +41,23 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
+// For the music player (music.ts): the audio engine and the master volume
+// knob, or null when muted. Shared, so the mute button silences both.
+export function audioOut(): { ctx: AudioContext; master: GainNode } | null {
+  const c = audio();
+  return c && master ? { ctx: c, master } : null;
+}
+
+// One second of random hiss, made once and reused (crashes, hi-hats).
+export function noiseSamples(c: AudioContext): AudioBuffer {
+  if (!noiseBuffer) {
+    noiseBuffer = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuffer;
+}
+
 interface ToneOptions {
   type: OscillatorType;
   from: number; // starting pitch in Hz
@@ -77,14 +94,8 @@ function noise(duration: number, volume: number, brightFrom: number, brightTo: n
   if (!c || !master) return;
   const t = c.currentTime;
 
-  if (!noiseBuffer) {
-    // One second of random values, made once and reused.
-    noiseBuffer = c.createBuffer(1, c.sampleRate, c.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  }
   const src = c.createBufferSource();
-  src.buffer = noiseBuffer;
+  src.buffer = noiseSamples(c);
 
   const filter = c.createBiquadFilter();
   filter.type = 'lowpass'; // lets only the low sounds through, cutting the hiss above
