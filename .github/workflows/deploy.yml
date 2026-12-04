@@ -1,0 +1,52 @@
+# AUTOMATIC DEPLOY
+# GitHub runs this on its own computers every time new code lands on the
+# `main` branch (for example, after you edit from your phone). It:
+#   1. installs the game's tools
+#   2. runs the tests (if a level became unbeatable, it stops here and
+#      the live game stays on the last good version)
+#   3. builds the game
+#   4. publishes it to GitHub Pages, the free website GitHub gives you
+# You can watch it run in the repository's "Actions" tab.
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # also adds a "Run workflow" button in the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# If two pushes happen quickly, finish publishing the newest one only.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
