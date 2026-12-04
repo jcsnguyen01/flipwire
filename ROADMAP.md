@@ -19,7 +19,7 @@ you can pull any idea forward.
   they're beatable)
 - **Variety:** difficulty that rises with score, seeded levels, steps down,
   walls (from 150 pts), three-row middle sections (from 200), spikes (from 300),
-  moving platforms (from 450)
+  swinging lifts over spike pits (from 450), moving gates (from 600)
 - **Online:** public on GitHub, auto-deploys to GitHub Pages after tests pass
 - **Friendlier:** link preview + icons, Share your score, Pause
 
@@ -47,7 +47,7 @@ new people are trying the game.
 |---|---|---|---|
 | ⏸️ | **Tune the difficulty curve** | M | Play-test with friends, then adjust when each obstacle starts and how fast it ramps. |
 | ⏸️ | **Near-miss bonus** | S | Extra points and a sound for flipping at the last possible moment. Rewards skill and risk. |
-| ✅ | **Moving platforms** (from 450 pts, with guide rails) | M | Platforms that slide up and down, so the window is about timing, not just place. |
+| ✅ | **Lifts and gates** (lifts from 450 pts, gates from 600) | M | Lifts swing big, out of reach and down into spike pits; gates sweep across your flip. The level designer test-flies every flip so each one stays fair. |
 | 💡 | **Crumbling platforms** | M | They fall a moment after you land, so you can't wait around. |
 | 💡 | **No-flip zones** | S | A short tinted stretch where gravity is locked. Plan your flip before you enter. |
 | 💡 | **Tunnels** | M | Floor and ceiling close in, leaving a tight gap. Quick, precise flips. |

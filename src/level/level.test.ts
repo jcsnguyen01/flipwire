@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIDDLE, MOVING, OBSTACLES, SCORE, SPEED, SPIKES } from '../config';
+import { GAME_HEIGHT, GATES, LIFTS, MIDDLE, OBSTACLES, SCORE, SPEED, SPIKES } from '../config';
 import { difficultyAt, speedAt } from './difficulty';
 import { LevelGenerator, type PlatformData } from './LevelGenerator';
 import { simulateRun, type FlipTiming } from './simulate';
@@ -144,56 +144,71 @@ describe('three-row sections (the middle row)', () => {
   });
 });
 
-describe('moving platforms', () => {
-  // Group each level's pieces into stretches: a stretch ends with the slab
-  // that has the flip window, followed by its wall/spikes.
+describe('lifts and gates', () => {
   const levels = Array.from({ length: 50 }, (_, i) => new LevelGenerator(i + 1).generateUpTo(DISTANCE));
   const all = levels.flat();
-  const movers = all.filter((p) => p.motion);
+  const lifts = all.filter((p) => p.motion && p.kind === 'platform');
+  const gates = all.filter((p) => p.kind === 'gate');
   const surfaceOf = (p: PlatformData) => (p.lane === 'bottom' ? p.y : p.y + p.height);
+  const fastest = (p: PlatformData) => ((p.motion!.amplitude * 2 * Math.PI) / p.motion!.wavelength) * speedAt(p.x);
 
-  it('adds moving platforms', () => {
-    expect(movers.length).toBeGreaterThan(150);
+  it('adds plenty of both', () => {
+    expect(lifts.length).toBeGreaterThan(150);
+    expect(gates.length).toBeGreaterThan(80);
   });
 
-  it('keeps them away until their starting score', () => {
-    const earliest = Math.min(...movers.map((p) => p.x));
-    expect(earliest / SCORE.pixelsPerPoint).toBeGreaterThan(MOVING.fromScore);
+  it('keeps them away until their starting scores', () => {
+    expect(Math.min(...lifts.map((p) => p.x)) / SCORE.pixelsPerPoint).toBeGreaterThan(LIFTS.fromScore);
+    expect(Math.min(...gates.map((p) => p.x)) / SCORE.pixelsPerPoint).toBeGreaterThan(GATES.fromScore);
   });
 
-  it('only moves floor and ceiling platforms, and keeps them on screen', () => {
-    for (const p of movers) {
-      expect(p.row).not.toBe('middle');
-      expect(p.kind).toBe('platform');
-      const s = surfaceOf(p);
-      const [min, max] = p.row === 'floor' ? [MOVING.floorMin, MOVING.floorMax] : [MOVING.ceilingMin, MOVING.ceilingMax];
-      expect(s - p.motion!.amplitude).toBeGreaterThanOrEqual(min - 0.001);
-      expect(s + p.motion!.amplitude).toBeLessThanOrEqual(max + 0.001);
-    }
-  });
-
-  it('never moves faster than the speed limit', () => {
-    for (const p of movers) {
-      const m = p.motion!;
-      // Fastest vertical speed = amplitude x (how fast the wave goes round) x scroll speed.
-      const fastest = ((m.amplitude * 2 * Math.PI) / m.wavelength) * speedAt(p.x);
-      expect(fastest).toBeLessThan(MOVING.maxSpeed * 1.05); // the scroll speeds up a little within a stretch
-    }
-  });
-
-  it('never carries walls or spikes, and never sits next to the middle row', () => {
+  it('swings lifts down into a spike pit (that is the danger)', () => {
     for (const level of levels) {
-      level.forEach((p, i) => {
-        if (!p.motion) return;
-        const after = level[i + 1];
-        if (after && after.x >= p.x + p.width - 1) expect(after.kind).toBe('platform'); // nothing stuck on its end
-        expect(level.some((q) => q.kind === 'spikes' && q.x >= p.x && q.x < p.x + p.width && q.lane === p.lane)).toBe(false);
-      });
-      const slabs = level.filter((p) => p.flipWindow);
-      for (let i = 0; i < slabs.length - 1; i++) {
-        if (slabs[i].motion) expect(slabs[i + 1].row).not.toBe('middle');
-        if (slabs[i + 1].motion) expect(slabs[i].row).not.toBe('middle');
+      for (const p of level.filter((q) => q.motion && q.kind === 'platform')) {
+        expect(p.row).not.toBe('middle');
+        const deepest = p.lane === 'bottom' ? surfaceOf(p) + p.motion!.amplitude : surfaceOf(p) - p.motion!.amplitude;
+        if (p.lane === 'bottom') expect(deepest).toBeGreaterThan(GAME_HEIGHT - SPIKES.hitHeight);
+        else expect(deepest).toBeLessThan(SPIKES.hitHeight);
+        const pit = level.find((q) => q.kind === 'spikes' && q.lane === p.lane && q.x <= p.x && q.x + q.width >= p.x + p.width - 1);
+        expect(pit).toBeDefined();
       }
+    }
+  });
+
+  it('swings lifts a long way (big enough to matter)', () => {
+    for (const p of lifts) expect(p.motion!.amplitude).toBeGreaterThanOrEqual(LIFTS.amplitudeMin);
+  });
+
+  it('never moves anything faster than its speed limit', () => {
+    for (const p of lifts) expect(fastest(p)).toBeLessThan(LIFTS.maxSpeed * 1.05);
+    for (const p of gates) expect(fastest(p)).toBeLessThan(GATES.maxSpeed * 1.05);
+  });
+
+  it('sweeps gates right across, from one lane to the other', () => {
+    for (const level of levels) {
+      for (const g of level.filter((p) => p.kind === 'gate')) {
+        // The two runner lanes at the gate: the slab it sits on, and the one across.
+        const under = (lane: string) => level.find((p) => p.kind === 'platform' && p.lane === lane && p.x <= g.x && p.x + p.width >= g.x)!;
+        const own = under(g.lane);
+        const across = under(g.lane === 'bottom' ? 'top' : 'bottom');
+        if (!across) continue; // the level's last stretch isn't handed out yet
+        const centers = [own, across].map((p) => (p.lane === 'bottom' ? p.y - 16 : p.y + p.height + 16));
+        const top = g.y + g.height / 2 - g.motion!.amplitude;
+        const bottom = g.y + g.height / 2 + g.motion!.amplitude;
+        expect(top).toBeLessThanOrEqual(Math.min(...centers) + 1);
+        expect(bottom).toBeGreaterThanOrEqual(Math.max(...centers) - 1);
+      }
+    }
+  });
+
+  it('leaves a fair flip window next to every lift and gate', () => {
+    for (const level of levels) {
+      const slabs = level.filter((p) => p.flipWindow);
+      slabs.forEach((p, i) => {
+        const w = p.flipWindow!;
+        const gated = level.some((g) => g.kind === 'gate' && g.x >= w.from - 100 && g.x <= w.to + 100);
+        if (p.motion || slabs[i + 1]?.motion || gated) expect(w.to - w.from).toBeGreaterThan(0.12 * speedAt(p.x));
+      });
     }
   });
 });

@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -14,5 +15,10 @@ export default defineConfig({
     // so your phone (on the same wifi) can open the game.
     host: true,
     port: 5173,
+  },
+  test: {
+    // The "every level is beatable" tests build and play hundreds of long
+    // levels, which takes more than Vitest's default 5 seconds.
+    testTimeout: 60_000,
   },
 });

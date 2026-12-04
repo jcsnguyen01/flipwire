@@ -19,7 +19,9 @@ export const COLORS = {
   wallEdge: 0xa78bfa, // ...with violet edges and stripes, so they read as "obstacle"
   wallFace: 0xe4dbff, // pale violet for the side you'd run into
   middleEdge: 0x7dffc4, // mint outline for middle-row platforms (still a "safe" cool color)
-  movingRail: 0x5ee7ff, // faint guide rails showing how far a moving platform travels
+  movingRail: 0x5ee7ff, // guide rails showing how far a lift travels
+  gate: 0xff5c7a, // gates are deadly, so they share the spikes' pink...
+  gateCore: 0xffd1dc, // ...with a bright core so they read as "energy"
   player: 0xffd166, // warm yellow, stands out against the cool blues
   playerVisor: 0x0e1024, // dark stripe showing which way the runner faces
   danger: 0xff5c7a, // pink-red used when you crash
@@ -157,23 +159,40 @@ export const MIDDLE = {
   surfaceMax: 290, // lowest
 };
 
-// MOVING PLATFORMS: floor or ceiling platforms that glide up and down.
-// Their height depends on how far the screen has scrolled (not on the
-// clock), so the level designer always knows exactly where one will be
-// when you reach it, and every level stays provably beatable.
-// They never carry walls or spikes, and never appear in three-row sections.
-export const MOVING = {
+// LIFTS: floor or ceiling platforms that swing a long way up and down.
+// At the far end of each lift's rail there's a SPIKE PIT at the edge of
+// the screen. Flip onto a lift while it's close (land on it while it's down
+// in the pit and you're spiked), and flip off before it carries you into
+// the pit. Their height depends on how far the screen has scrolled (not
+// the clock), so the level designer can test-fly every flip in advance.
+export const LIFTS = {
   fromScore: 450, // none before this score
-  chanceEasy: 0.15, // chance a floor/ceiling stretch moves
-  chanceHard: 0.3,
-  amplitudeMin: 20, // how far it travels up AND down from its middle position (pixels)
-  amplitudeMax: 45,
-  maxSpeed: 90, // fastest it ever moves (pixels per second), so it's easy to stay on
-  floorMin: 370, // moving floor platforms stay between these surface heights...
-  floorMax: 490,
-  ceilingMin: 50, // ...and moving ceiling platforms between these
-  ceilingMax: 170,
+  chanceEasy: 0.3, // chance a floor/ceiling stretch is a lift
+  chanceHard: 0.5,
+  amplitudeMin: 70, // how far it swings up AND down from its middle (pixels)
+  amplitudeMax: 100,
+  maxSpeed: 170, // fastest it moves (pixels per second)
+  sinkPast: 16, // how far past the pit's spike line its surface sinks
+  windowMinSec: 0.55, // the flip window leading ONTO a lift is long: the lift
+  windowMaxSec: 0.85, //   itself decides which part of it is safe
 };
+
+// GATES: a deadly energy bar that sweeps up and down between the floor and
+// the ceiling, inside a flip window. Depending on where it is when you get
+// there, you must flip BEFORE reaching it, or WAIT until you've passed it.
+export const GATES = {
+  fromScore: 600,
+  chanceEasy: 0.35,
+  chanceHard: 0.6,
+  width: 30, // pixels
+  height: 110,
+  maxSpeed: 240, // fastest it sweeps (pixels per second)
+  windowMinSec: 0.65, // flip windows with a gate are longer...
+  windowMaxSec: 0.95, // ...because the gate blocks part of them
+};
+
+// Every flip window over a lift or gate keeps at least this much safe time.
+export const MIN_SAFE_SEC = 0.13;
 
 export const SOUND = {
   volume: 0.5, // overall loudness, 0 (silent) to 1 (full)

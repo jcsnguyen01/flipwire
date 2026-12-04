@@ -227,27 +227,30 @@ export class GameScene extends Phaser.Scene {
     if (fellOff || pushedOff) this.die();
   }
 
-  // Slide each moving platform to its height for this scroll position.
-  // If the runner is standing on one, it moves with it (like standing in a
-  // lift), instead of floating off when it goes down.
+  // Slide each lift and gate to its height for this scroll position.
+  // If the runner is standing on a lift, it moves with it (like standing in
+  // a lift), instead of floating off when it goes down.
   private moveMovingPlatforms(cameraX: number): void {
     const p = this.player;
     const body = p.body as Phaser.Physics.Arcade.Body; // measure the physics box, not the drawing
-    for (const rect of this.spawner.moving) {
-      const motion = rect.getData('motion') as Motion;
-      const newY = (rect.getData('baseY') as number) + motionOffset(motion, cameraX) + rect.height / 2; // rectangles use their center
-      const dy = newY - rect.y;
+    for (const obj of this.spawner.moving) {
+      const motion = obj.getData('motion') as Motion;
+      const newY = (obj.getData('baseY') as number) + motionOffset(motion, cameraX) + obj.height / 2; // positioned by their center
+      const dy = newY - obj.y;
       if (dy === 0) continue;
 
       // Is the runner standing on it right now (touching its surface, between its ends)?
-      const left = rect.x - rect.width / 2;
-      const top = rect.y - rect.height / 2;
-      const bottom = rect.y + rect.height / 2;
+      const left = obj.x - obj.width / 2;
+      const top = obj.y - obj.height / 2;
+      const bottom = obj.y + obj.height / 2;
       const surfaceGap = p.direction === 1 ? Math.abs(body.bottom - top) : Math.abs(body.top - bottom);
-      const standingOnIt = body.right > left && body.left < left + rect.width && surfaceGap < 3;
+      const isLift = obj.getData('kind') === 'platform';
+      const standingOnIt = isLift && body.right > left && body.left < left + obj.width && surfaceGap < 3;
 
-      rect.y = newY;
-      (rect.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject(); // move its solid box too
+      obj.y = newY;
+      (obj.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject(); // move its physics box too
+      const skin = obj.getData('skin') as Phaser.GameObjects.Graphics | undefined;
+      if (skin) skin.y = newY; // a gate's drawing follows its deadly zone
       if (standingOnIt) p.y += dy;
     }
   }

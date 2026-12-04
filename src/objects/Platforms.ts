@@ -7,13 +7,14 @@ import { LevelGenerator, type PlatformData } from '../level/LevelGenerator';
 // (WHERE platforms go is decided in level/LevelGenerator.ts.)
 export class PlatformSpawner {
   private level: LevelGenerator;
-  // Moving platforms currently in the world (GameScene moves them each frame).
-  moving: Phaser.GameObjects.Rectangle[] = [];
+  // Moving things currently in the world: lifts (solid rectangles) and
+  // gates (deadly zones). GameScene moves them each frame.
+  moving: (Phaser.GameObjects.Rectangle | Phaser.GameObjects.Zone)[] = [];
 
   constructor(
     private scene: Phaser.Scene,
     private group: Phaser.Physics.Arcade.StaticGroup, // solid: platforms and walls
-    private hazards: Phaser.Physics.Arcade.StaticGroup, // deadly: spikes
+    private hazards: Phaser.Physics.Arcade.StaticGroup, // deadly: spikes and gates
     seed: number,
   ) {
     this.level = new LevelGenerator(seed);
@@ -27,6 +28,7 @@ export class PlatformSpawner {
   fillUpTo(rightEdgeX: number): void {
     for (const p of this.level.generateUpTo(rightEdgeX + 200)) {
       if (p.kind === 'spikes') this.addSpikes(p);
+      else if (p.kind === 'gate') this.addGate(p);
       else this.addPlatform(p);
     }
   }
@@ -37,7 +39,10 @@ export class PlatformSpawner {
     for (const child of [...this.group.getChildren(), ...this.hazards.getChildren()]) {
       const obj = child as Phaser.GameObjects.Rectangle | Phaser.GameObjects.Zone;
       if (obj.x + obj.width / 2 < leftEdgeX - 50) {
-        (obj.getData('decor') as Phaser.GameObjects.Graphics | undefined)?.destroy(); // stripes or spike drawing
+        (obj.getData('decor') as Phaser.GameObjects.Graphics | undefined)?.destroy(); // stripes, spikes or rails
+        const skin = obj.getData('skin') as Phaser.GameObjects.Graphics | undefined; // a gate's drawing
+        if (skin) this.scene.tweens.killTweensOf(skin);
+        skin?.destroy();
         obj.destroy();
       }
     }
@@ -72,7 +77,8 @@ export class PlatformSpawner {
     const zone = this.scene.add.zone(p.x + p.width / 2, p.y + p.height / 2, p.width, p.height);
     this.hazards.add(zone); // touching anything in `hazards` = game over (see GameScene)
 
-    const g = this.scene.add.graphics();
+    // Drawn in front of platforms, so a lift sinks INTO its pit's spikes.
+    const g = this.scene.add.graphics().setDepth(1);
     const pointsUp = p.lane === 'bottom'; // floor spikes point up, ceiling spikes point down
     const surfaceY = pointsUp ? p.y + p.height : p.y;
     const tipY = pointsUp ? surfaceY - SPIKES.drawHeight : surfaceY + SPIKES.drawHeight;
@@ -88,6 +94,32 @@ export class PlatformSpawner {
     g.lineStyle(2, COLORS.danger, 1);
     g.lineBetween(p.x, surfaceY, p.x + p.width, surfaceY);
     zone.setData('decor', g);
+  }
+
+  // A GATE: a pink energy bar that sweeps up and down across both lanes.
+  // Deadly like spikes. A faint track shows the whole path it covers.
+  private addGate(p: PlatformData): void {
+    const cx = p.x + p.width / 2;
+    const cy = p.y + p.height / 2;
+    const zone = this.scene.add.zone(cx, cy, p.width, p.height);
+    zone.setData({ kind: 'gate', motion: p.motion, baseY: p.y });
+    this.hazards.add(zone);
+
+    // The track (stays still).
+    const a = p.motion!.amplitude;
+    const track = this.scene.add.graphics().setDepth(-2);
+    track.lineStyle(2, COLORS.gate, 0.3).lineBetween(cx, p.y - a, cx, p.y + p.height + a);
+    zone.setData('decor', track);
+
+    // The bar itself, drawn around (0, 0) so GameScene can move it by its y.
+    const { width: w, height: h } = p;
+    const bar = this.scene.add.graphics({ x: cx, y: cy }).setDepth(1);
+    bar.fillStyle(COLORS.gate, 0.25).fillRoundedRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10, 10); // soft glow
+    bar.fillStyle(COLORS.gate, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 6);
+    bar.fillStyle(COLORS.gateCore, 1).fillRoundedRect(-4, -h / 2 + 8, 8, h - 16, 4); // bright core
+    zone.setData('skin', bar);
+    this.scene.tweens.add({ targets: bar, alpha: 0.75, duration: 260, yoyo: true, repeat: -1 }); // a gentle buzz
+    this.moving.push(zone);
   }
 
   // Faint guide rails at both ends of a moving platform, as tall as the
