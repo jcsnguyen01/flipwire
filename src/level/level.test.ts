@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OBSTACLES, SCORE, SPEED } from '../config';
+import { OBSTACLES, SCORE, SPEED, SPIKES } from '../config';
 import { difficultyAt, speedAt } from './difficulty';
 import { LevelGenerator, type PlatformData } from './LevelGenerator';
 import { simulateRun, type FlipTiming } from './simulate';
@@ -49,7 +49,12 @@ describe('walls and steps', () => {
 
   it('adds step downs (a stretch made of two slabs at different heights)', () => {
     const steps = pieces.filter(
-      (p, i) => i > 0 && p.kind === 'platform' && pieces[i - 1].kind === 'platform' && pieces[i - 1].lane === p.lane,
+      (p, i) =>
+        i > 0 &&
+        p.kind === 'platform' &&
+        pieces[i - 1].kind === 'platform' &&
+        pieces[i - 1].lane === p.lane &&
+        pieces[i - 1].y !== p.y, // a different height = a step
     );
     expect(steps.length).toBeGreaterThan(100);
   });
@@ -65,6 +70,35 @@ describe('walls and steps', () => {
       expect(result.reason).toBe('pushed');
       // ...and it happens at a wall, which only exist after the starting score
       expect(result.distance / SCORE.pixelsPerPoint).toBeGreaterThan(OBSTACLES.wallsFromScore - 10);
+    }
+  });
+});
+
+describe('spikes', () => {
+  const pieces: PlatformData[] = [];
+  for (let seed = 1; seed <= 50; seed++) pieces.push(...new LevelGenerator(seed).generateUpTo(DISTANCE));
+  const spikes = pieces.filter((p) => p.kind === 'spikes');
+  const windows = pieces.flatMap((p) => (p.flipWindow ? [p.flipWindow] : []));
+
+  it('adds both edge spikes and landing spikes', () => {
+    expect(windows.filter((w) => w.endsAt === 'spikes').length).toBeGreaterThan(50); // edge spikes
+    expect(windows.filter((w) => w.from > w.naiveFrom).length).toBeGreaterThan(50); // windows pushed back by landing spikes
+    expect(spikes.length).toBeGreaterThan(100);
+  });
+
+  it('keeps spikes away until after walls have been introduced', () => {
+    const earliest = Math.min(...spikes.map((s) => s.x));
+    expect(earliest / SCORE.pixelsPerPoint).toBeGreaterThan(SPIKES.fromScore);
+  });
+
+  it('never squeezes a flip window below the minimum', () => {
+    const tooSmall = windows.filter((w) => w.to - w.from < SPIKES.minWindowSec * SPEED.start - 0.001);
+    expect(tooSmall).toEqual([]);
+  });
+
+  it('spikes really kill: a robot that ignores them gets spiked', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      expect(simulateRun(seed, 'ignoreSpikes', DISTANCE).reason).toBe('spiked');
     }
   });
 });

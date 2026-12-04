@@ -113,6 +113,29 @@ export const OBSTACLES = {
   stepDownMax: 56,
 };
 
+// SPIKES: touch them and it's game over.
+//  - EDGE spikes sit at the end of a stretch (instead of a wall): flip too
+//    late and you run into them.
+//  - LANDING spikes sit at the start of the stretch you flip TO: flip too
+//    early and you land on them.
+// The level designer moves the flip window so that landing past them is
+// always possible, but it never shrinks below `minWindowSec`.
+export const SPIKES = {
+  fromScore: 300, // no spikes before this score
+  edgeChanceEasy: 0.2, // chance a stretch WITHOUT a wall gets edge spikes instead
+  edgeChanceHard: 0.4,
+  landingChanceEasy: 0.15,
+  landingChanceHard: 0.4,
+  edgeLengthMinSec: 0.15, // how long a strip of edge spikes is (in seconds of running)
+  edgeLengthMaxSec: 0.35,
+  landingReachMinSec: 0.06, // how much of the early part of the window landing spikes take away
+  landingReachMaxSec: 0.18,
+  minWindowSec: 0.1, // the flip window is never squeezed shorter than this
+  drawHeight: 16, // how tall the spikes LOOK
+  hitHeight: 11, // how tall they really are: a bit smaller, so near misses feel fair
+  toothWidth: 12, // width of each spike triangle
+};
+
 export const SOUND = {
   volume: 0.5, // overall loudness, 0 (silent) to 1 (full)
   milestoneEvery: 100, // play a little "ding" every time your score passes a multiple of this

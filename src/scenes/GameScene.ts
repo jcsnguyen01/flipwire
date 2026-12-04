@@ -22,6 +22,7 @@ type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 export class GameScene extends Phaser.Scene {
   private player!: Player;
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
+  private hazards!: Phaser.Physics.Arcade.StaticGroup; // spikes
   private spawner!: PlatformSpawner;
   private background!: Phaser.GameObjects.TileSprite;
   private scoreText!: Phaser.GameObjects.Text;
@@ -65,12 +66,14 @@ export class GameScene extends Phaser.Scene {
 
     // "Static" bodies never move; perfect for platforms.
     this.platforms = this.physics.add.staticGroup();
-    this.spawner = new PlatformSpawner(this, this.platforms, this.seed);
+    this.hazards = this.physics.add.staticGroup();
+    this.spawner = new PlatformSpawner(this, this.platforms, this.hazards, this.seed);
     this.spawner.fillUpTo(GAME_WIDTH);
 
     // Start the runner standing on the first floor.
     this.player = new Player(this, PLAYER.x, this.spawner.startSurfaceY - PLAYER.size / 2);
-    this.physics.add.collider(this.player, this.platforms);
+    this.physics.add.collider(this.player, this.platforms); // solid: you stand on them
+    this.physics.add.overlap(this.player, this.hazards, () => this.die()); // deadly: touching = game over
 
     this.createEffects();
 
@@ -190,6 +193,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private die(): void {
+    if (this.isDead) return; // already crashed (spikes can report a touch more than once)
     this.isDead = true;
     this.physics.pause(); // freeze everything
     this.trail.stop();

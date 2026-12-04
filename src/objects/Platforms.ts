@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS } from '../config';
+import { COLORS, SPIKES } from '../config';
 import { LevelGenerator, type PlatformData } from '../level/LevelGenerator';
 
 // Turns the level designer's list of rectangles into solid, visible
@@ -10,7 +10,8 @@ export class PlatformSpawner {
 
   constructor(
     private scene: Phaser.Scene,
-    private group: Phaser.Physics.Arcade.StaticGroup,
+    private group: Phaser.Physics.Arcade.StaticGroup, // solid: platforms and walls
+    private hazards: Phaser.Physics.Arcade.StaticGroup, // deadly: spikes
     seed: number,
   ) {
     this.level = new LevelGenerator(seed);
@@ -22,17 +23,20 @@ export class PlatformSpawner {
 
   // Build everything up to `rightEdgeX` (plus a bit, so nothing pops in on screen).
   fillUpTo(rightEdgeX: number): void {
-    for (const p of this.level.generateUpTo(rightEdgeX + 200)) this.addPlatform(p);
+    for (const p of this.level.generateUpTo(rightEdgeX + 200)) {
+      if (p.kind === 'spikes') this.addSpikes(p);
+      else this.addPlatform(p);
+    }
   }
 
   // Delete platforms that are fully off the left side of the screen,
   // so the game doesn't slowly fill up memory.
   removeBehind(leftEdgeX: number): void {
-    for (const child of [...this.group.getChildren()]) {
-      const rect = child as Phaser.GameObjects.Rectangle;
-      if (rect.x + rect.width / 2 < leftEdgeX - 50) {
-        (rect.getData('decor') as Phaser.GameObjects.Graphics | undefined)?.destroy(); // a wall's stripes
-        rect.destroy();
+    for (const child of [...this.group.getChildren(), ...this.hazards.getChildren()]) {
+      const obj = child as Phaser.GameObjects.Rectangle | Phaser.GameObjects.Zone;
+      if (obj.x + obj.width / 2 < leftEdgeX - 50) {
+        (obj.getData('decor') as Phaser.GameObjects.Graphics | undefined)?.destroy(); // stripes or spike drawing
+        obj.destroy();
       }
     }
   }
@@ -47,6 +51,31 @@ export class PlatformSpawner {
     rect.setData({ kind: p.kind, flipWindow: p.flipWindow });
     if (isWall) rect.setData('decor', this.drawWallDecor(p));
     this.group.add(rect); // adding to a static group makes it solid
+  }
+
+  // Spikes: an invisible deadly zone (for physics) plus a row of pink
+  // triangles (what you see). The triangles are drawn a little taller than
+  // the zone, so a near miss never looks like it should have counted.
+  private addSpikes(p: PlatformData): void {
+    const zone = this.scene.add.zone(p.x + p.width / 2, p.y + p.height / 2, p.width, p.height);
+    this.hazards.add(zone); // touching anything in `hazards` = game over (see GameScene)
+
+    const g = this.scene.add.graphics();
+    const pointsUp = p.lane === 'bottom'; // floor spikes point up, ceiling spikes point down
+    const surfaceY = pointsUp ? p.y + p.height : p.y;
+    const tipY = pointsUp ? surfaceY - SPIKES.drawHeight : surfaceY + SPIKES.drawHeight;
+    const teeth = Math.max(1, Math.round(p.width / SPIKES.toothWidth));
+    const tooth = p.width / teeth;
+
+    g.fillStyle(COLORS.danger, 1);
+    for (let i = 0; i < teeth; i++) {
+      const left = p.x + i * tooth;
+      g.fillTriangle(left, surfaceY, left + tooth, surfaceY, left + tooth / 2, tipY);
+    }
+    // A thin bright line along the base, so the strip reads as one hazard.
+    g.lineStyle(2, COLORS.danger, 1);
+    g.lineBetween(p.x, surfaceY, p.x + p.width, surfaceY);
+    zone.setData('decor', g);
   }
 
   // Warning stripes and a bright front face, drawn on top of a wall.
